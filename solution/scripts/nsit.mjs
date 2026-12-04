@@ -1,36 +1,30 @@
 #!/usr/bin/env node
 // Never Say It Twice: single entry point for hooks and the command line.
-//   node nsit.mjs hook <EventName>      called by hooks/hooks.json, reads the hook JSON on stdin
-//   node nsit.mjs why [--project DIR]   list active guards and the reason behind each
-//   node nsit.mjs guard add --project DIR --command "<prefix>" --reason "<why>" --yes
-//   node nsit.mjs guard clear --project DIR
 //
-// Step 02 prototype: guards live in <project>/.claude/never-say-it-twice/guards.json and sanitized hook
-// observations in events.jsonl next to it. Persistent memory storage arrives in Step 03.
+// Hooks (called by hooks/hooks.json, hook JSON on stdin):
+//   node nsit.mjs hook <EventName>
+// Command line (prints JSON unless noted; --project DIR defaults to $CLAUDE_PROJECT_DIR, then the current folder):
+//   remember --text T --reason R [--by WHO] [--via HOW] [--paths "a/**,b/**"] [--expires JSON]
+//   remember --stdin                      same fields as one JSON object on stdin
+//   show <id> | list [--all]
+//   revise <id> --expect-revision N [--text T] [--reason R] [--paths P] [--expires JSON|null] [--status retired]
+//   forget <id>
+//   guard add --command C --reason R --yes [--by WHO]     enforcement needs explicit consent (--yes)
+//   guard clear                                           revokes consent on every guard (decisions stay)
+//   why                                                   plain-text list of active decisions and guards
+//   where                                                 which store this folder uses (kind, project id)
+//
+// Exit codes: 0 ok, 2 usage/invalid, 3 consent missing, 4 revision conflict, 5 not found/forgotten, 6 store busy.
 // Hooks never fail closed: any internal error lets the tool call proceed.
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { resolveStore } from './lib/identity.mjs';
+import {
+  StoreError, ensureProject, addDecision, getDecision, listDecisions, reviseDecision, forgetDecision, sweepTemp,
+} from './lib/store.mjs';
 
-const STATE_DIR = path.join('.claude', 'never-say-it-twice');
-
-function stateDir(project) { return path.join(project, STATE_DIR); }
-
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
-}
-
-function writeJson(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n');
-  fs.renameSync(tmp, file); // atomic replace on the same volume
-}
-
-function loadGuards(project) {
-  return readJson(path.join(stateDir(project), 'guards.json'), { guards: [] }).guards ?? [];
-}
+// ---------- guards ----------
 
 // Split a shell command into simple segments and normalise each one, so that
 // "cd x && node ./scripts/a.mjs" still matches the guard "node scripts/a.mjs".
@@ -41,144 +35,217 @@ export function segments(command) {
     .filter(Boolean);
 }
 
-export function matchGuard(guards, toolName, toolInput) {
+// A guard is an active decision whose enforcement the person consented to.
+export function matchGuard(decisions, toolName, toolInput) {
   if (toolName !== 'Bash') return null;
   const segs = segments(toolInput?.command);
-  for (const g of guards) {
-    if (!g.enabled || !g.command) continue;
-    const want = segments(g.command)[0];
-    if (segs.some(s => s === want || s.startsWith(want + ' '))) return g;
+  for (const d of decisions) {
+    const e = d.enforcement;
+    if (d.status !== 'active' || !e?.consent || !e.command) continue;
+    const want = segments(e.command)[0];
+    if (segs.some(s => s === want || s.startsWith(want + ' '))) return d;
   }
   return null;
 }
 
-// Sanitized observation: event and tool names, outcome, sizes. Never prompt text, command text or output.
-function observe(project, event, input, extra = {}) {
+// ---------- diagnostics ----------
+
+// Only what diagnostics need: when, which event, which tool, what we decided, and the decision id if one applied.
+// Never prompt text, command text (not even its first word, which can be a private path), output or file paths.
+const EVENTS_MAX_BYTES = 256 * 1024;
+
+function observe(storeDir, event, input, extra = {}) {
   try {
-    const line = {
+    const line = JSON.stringify({
       ts: new Date().toISOString(),
       event,
-      session: String(input.session_id ?? '').slice(0, 8),
-      ...(input.tool_name ? { tool: input.tool_name } : {}),
-      ...(input.source ? { source: input.source } : {}),
-      ...(typeof input.prompt === 'string' ? { promptChars: input.prompt.length } : {}),
-      ...(input.tool_name === 'Bash' && input.tool_input?.command
-        ? { commandHead: String(input.tool_input.command).trim().split(/\s+/)[0].slice(0, 32) } : {}),
+      session: String(input.session_id ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8),
+      ...(input.tool_name ? { tool: String(input.tool_name).slice(0, 64) } : {}),
+      ...(['startup', 'resume', 'clear', 'compact'].includes(input.source) ? { source: input.source } : {}),
       ...extra,
-    };
-    fs.mkdirSync(stateDir(project), { recursive: true });
-    fs.appendFileSync(path.join(stateDir(project), 'events.jsonl'), JSON.stringify(line) + '\n');
-  } catch { /* observation is best effort */ }
+    });
+    const f = path.join(storeDir, 'events.jsonl');
+    fs.mkdirSync(storeDir, { recursive: true });
+    fs.appendFileSync(f, line + '\n');
+    if (fs.statSync(f).size > EVENTS_MAX_BYTES) {           // keep the newest half
+      const lines = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean);
+      fs.writeFileSync(f, lines.slice(-Math.floor(lines.length / 2)).join('\n') + '\n');
+    }
+  } catch { /* diagnostics are best effort */ }
 }
+
+// ---------- hooks ----------
 
 function emit(obj) { process.stdout.write(JSON.stringify(obj)); }
 
 async function readStdin() {
   let data = '';
   for await (const chunk of process.stdin) data += chunk;
-  return data ? JSON.parse(data) : {};
+  return data;
+}
+
+function hookStore(input) {
+  const ident = resolveStore(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
+  return ident;
 }
 
 async function runHook(event) {
   let input = {};
-  try { input = await readStdin(); } catch { /* malformed input: treat as empty */ }
-  const project = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  try { input = JSON.parse((await readStdin()) || '{}'); } catch { /* malformed input: treat as empty */ }
+  const { storeDir, kind } = hookStore(input);
 
   if (event === 'PreToolUse') {
-    const g = matchGuard(loadGuards(project), input.tool_name, input.tool_input);
-    observe(project, event, input, g ? { decision: 'deny', guard: g.id } : { decision: 'pass' });
+    const g = matchGuard(listDecisions(storeDir), input.tool_name, input.tool_input);
+    observe(storeDir, event, input, g ? { decision: 'deny', id: g.id } : { decision: 'pass' });
     if (g) {
       emit({
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
           permissionDecisionReason:
-            `Never Say It Twice guard ${g.id}: "${g.command}" is blocked in this project. Why: ${g.reason} ` +
-            `(enabled by ${g.enabledBy} on ${g.enabledAt}). Do not retry it; ask the user to lift the guard.`,
+            `Never Say It Twice guard ${g.id}: "${g.enforcement.command}" is blocked in this project. ` +
+            `Why: ${g.reason} (rule: ${g.text}; enforcement enabled by ${g.enforcement.grantedBy} on ` +
+            `${g.enforcement.grantedAt.slice(0, 10)}). Do not retry it; ask the user to lift the guard.`,
         },
       });
     }
     return;
   }
+  if (event === 'PostToolUse') { observe(storeDir, event, input, { outcome: 'success' }); return; }
+  if (event === 'PostToolUseFailure') { observe(storeDir, event, input, { outcome: 'failure' }); return; }
 
-  if (event === 'PostToolUseFailure') {
-    observe(project, event, input, { outcome: 'failure' });
-    return;
-  }
-
-  if (event === 'PostToolUse') {
-    observe(project, event, input, { outcome: 'success' });
-    return;
-  }
-
-  observe(project, event, input);
+  observe(storeDir, event, input);
   if (event === 'SessionStart') {
-    const n = loadGuards(project).filter(g => g.enabled).length;
+    sweepTemp(storeDir);
+    const active = listDecisions(storeDir);
+    const guards = active.filter(d => d.enforcement?.consent).length;
+    if (active.length) ensureProject(storeDir, kind);
     emit({
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
         additionalContext:
-          `Never Say It Twice is active in this project (${n} active guard${n === 1 ? '' : 's'}). ` +
-          `Use the never-say-it-twice:why skill to see what is guarded and why.`,
+          `Never Say It Twice is active in this project: ${active.length} remembered decision(s), ${guards} guard(s). ` +
+          `Use the never-say-it-twice:recall skill to look a decision up, and never-say-it-twice:why to see guards.`,
       },
     });
   }
 }
 
-function arg(args, name) {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
+// ---------- command line ----------
+
+function parseArgs(argv) {
+  const pos = [], opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const k = a.slice(2);
+      if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) opt[k] = argv[++i]; else opt[k] = true;
+    } else pos.push(a);
+  }
+  return { pos, opt };
 }
 
-function cli(argv) {
-  const [cmd, sub, ...rest] = argv;
-  const args = [sub, ...rest];
-  const project = path.resolve(arg(args, '--project') ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
-  const file = path.join(stateDir(project), 'guards.json');
+const out = v => console.log(JSON.stringify(v, null, 2));
+const paths = s => (typeof s === 'string' ? s.split(',').map(x => x.trim()).filter(Boolean) : undefined);
+function parseJsonOpt(v, name) {
+  if (v === undefined) return undefined;
+  if (v === 'null') return null;
+  try { return JSON.parse(v); } catch { throw new StoreError('invalid', `--${name} must be JSON`); }
+}
 
-  if (cmd === 'why') {
-    const guards = loadGuards(project).filter(g => g.enabled);
-    if (!guards.length) { console.log('No active guards in this project.'); return 0; }
-    for (const g of guards) {
-      console.log(`${g.id}: blocks "${g.command}"\n  why: ${g.reason}\n  enabled by ${g.enabledBy} on ${g.enabledAt}`);
+async function cli(argv) {
+  const { pos, opt } = parseArgs(argv);
+  const [cmd, sub] = pos;
+  const ident = resolveStore(opt.project ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
+  const { storeDir } = ident;
+
+  switch (cmd) {
+    case 'where': {
+      const p = fs.existsSync(path.join(storeDir, 'project.json')) ? ensureProject(storeDir, ident.kind) : null;
+      out({ kind: ident.kind, projectId: p?.projectId ?? null, storeDir, decisions: listDecisions(storeDir).length });
+      return 0;
     }
-    return 0;
-  }
-
-  if (cmd === 'guard' && sub === 'add') {
-    const command = arg(rest, '--command');
-    const reason = arg(rest, '--reason');
-    if (!command || !reason) { console.error('guard add needs --command and --reason'); return 2; }
-    // Consent is explicit: a guard is never switched on without --yes from the person.
-    if (!rest.includes('--yes')) {
-      console.error(`Not enabled. To block "${command}" in ${project}, rerun with --yes.`);
-      return 3;
+    case 'remember': {
+      const input = opt.stdin ? JSON.parse(await readStdin()) : {
+        text: opt.text, reason: opt.reason,
+        source: { by: opt.by, via: opt.via },
+        scope: opt.paths ? { paths: paths(opt.paths) } : undefined,
+        expires: parseJsonOpt(opt.expires, 'expires'),
+      };
+      if (input.enforcement?.consent) throw new StoreError('consent', 'use `guard add ... --yes` to enable enforcement');
+      ensureProject(storeDir, ident.kind);
+      const r = addDecision(storeDir, input);
+      out({ duplicate: r.duplicate, decision: r.decision });
+      return 0;
     }
-    const data = readJson(file, { guards: [] });
-    data.guards = (data.guards ?? []).filter(g => g.command !== command);
-    const id = `g${data.guards.length + 1}`;
-    data.guards.push({
-      id, command, reason, enabled: true,
-      enabledBy: arg(rest, '--by') ?? 'user', enabledAt: new Date().toISOString().slice(0, 10),
-    });
-    writeJson(file, data);
-    console.log(`Enabled guard ${id}: blocks "${command}" in ${project}`);
-    return 0;
+    case 'show': out(getDecision(storeDir, sub)); return 0;
+    case 'list': out(listDecisions(storeDir, { includeRetired: !!opt.all })); return 0;
+    case 'revise': {
+      const exp = Number(opt['expect-revision']);
+      if (!Number.isInteger(exp)) throw new StoreError('invalid', 'revise needs --expect-revision N');
+      const changes = {};
+      if (typeof opt.text === 'string') changes.text = opt.text;
+      if (typeof opt.reason === 'string') changes.reason = opt.reason;
+      if (opt.paths) changes.scope = { paths: paths(opt.paths) };
+      if (opt.expires !== undefined) changes.expires = parseJsonOpt(opt.expires, 'expires');
+      if (typeof opt.status === 'string') changes.status = opt.status;
+      if (opt.by || opt.via) changes.source = { by: opt.by, via: opt.via };
+      out(reviseDecision(storeDir, sub, exp, changes));
+      return 0;
+    }
+    case 'forget': out(forgetDecision(storeDir, sub)); return 0;
+    case 'why': {
+      const all = listDecisions(storeDir);
+      if (!all.length) { console.log('No remembered decisions or guards in this project.'); return 0; }
+      for (const d of all) {
+        const g = d.enforcement?.consent ? `\n  GUARD: blocks "${d.enforcement.command}" (enabled by ${d.enforcement.grantedBy} on ${d.enforcement.grantedAt.slice(0, 10)})` : '';
+        console.log(`${d.id} (rev ${d.revision}): ${d.text}\n  why: ${d.reason}\n  from: ${d.source.by} via ${d.source.via}, ${d.createdAt.slice(0, 10)}${g}`);
+      }
+      return 0;
+    }
+    case 'guard': {
+      if (sub === 'add') {
+        if (!opt.command || !opt.reason) throw new StoreError('invalid', 'guard add needs --command and --reason');
+        // Consent is explicit: enforcement is never switched on without --yes from the person.
+        if (opt.yes !== true) { console.error(`Not enabled. To block "${opt.command}" in this project, rerun with --yes.`); return 3; }
+        ensureProject(storeDir, ident.kind);
+        const enforcement = { consent: true, command: opt.command, grantedBy: opt.by ?? 'user' };
+        const existing = listDecisions(storeDir).find(d => d.enforcement?.command === opt.command);
+        const d = existing
+          ? reviseDecision(storeDir, existing.id, existing.revision, { enforcement, reason: opt.reason })
+          : addDecision(storeDir, {
+            text: opt.text ?? `Do not run \`${opt.command}\` in this project`, reason: opt.reason,
+            source: { by: opt.by ?? 'user', via: 'guard' }, enforcement,
+          }).decision;
+        if (!existing && !d.enforcement.consent) {
+          // A matching decision existed without enforcement: add consent as a new revision.
+          out(reviseDecision(storeDir, d.id, d.revision, { enforcement })); return 0;
+        }
+        out(d);
+        return 0;
+      }
+      if (sub === 'clear') {
+        const revoked = listDecisions(storeDir).filter(d => d.enforcement?.consent)
+          .map(d => reviseDecision(storeDir, d.id, d.revision, { enforcement: { consent: false } }).id);
+        out({ revoked });
+        return 0;
+      }
+      break;
+    }
+    default: break;
   }
-
-  if (cmd === 'guard' && sub === 'clear') {
-    writeJson(file, { guards: [] });
-    console.log('All guards cleared.');
-    return 0;
-  }
-
-  console.error('usage: nsit.mjs hook <Event> | why | guard add|clear');
+  console.error('usage: nsit.mjs hook <Event> | remember | show <id> | list | revise | forget <id> | guard add|clear | why | where');
   return 2;
 }
+
+const EXIT = { invalid: 2, 'bad-id': 2, consent: 3, conflict: 4, 'not-found': 5, forgotten: 5, locked: 6 };
 
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === 'hook') {
   runHook(rest[0]).catch(() => {}).finally(() => process.exit(0));
 } else if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  process.exit(cli([mode, ...rest]));
+  cli([mode, ...rest]).then(code => process.exit(code), e => {
+    console.error(`error: ${e.message}`);
+    process.exit(EXIT[e.code] ?? 1);
+  });
 }
