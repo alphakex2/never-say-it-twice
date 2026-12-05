@@ -1,9 +1,10 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Status: Step 04.** It has durable, project-scoped
+A Claude Code plugin that gives Claude a project memory. **Status: Step 05.** It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
-recovery (active only once you confirm them); and it lets you see who decided what, change its scope, and forget it.
-Guards are opt-in. Expiry evaluation is Step 05.
+recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
+and task it is about; it drops a decision whose end condition is met in the current checkout; and it lets you see
+who decided what, change its scope, and forget it. Guards are opt-in.
 
 ## What it has now
 
@@ -35,6 +36,36 @@ Guards are opt-in. Expiry evaluation is Step 05.
 - **Advisory by default.** `enforcement.mode` is `advisory` unless you ran `guard add ... --yes`. Inferred
   lessons and repeated failures can never turn on a guard.
 
+## Recall: which decisions reach Claude, and when
+
+A decision applies to a **package path** (its `scope.paths`, e.g. `apps/web/**`) and optionally to **operations**
+(`scope.operations`, e.g. `["test"]`; if absent, taken from its text). Packages are folders up to two levels deep
+with a `package.json`.
+
+| When | What Claude is told |
+|---|---|
+| A prompt names a package and an operation ("Run the web tests") | that package's decisions, at UserPromptSubmit, before the first tool call |
+| A prompt names no package ("Run the tests") | only project-wide decisions; package ones wait |
+| A shell command reaches a package (`apps/web/...`, `cd apps/web`, `-w web`) | that package's decisions not yet told, at PreToolUse. The note arrives with that call, so it can't change a command already chosen |
+| A decision already told in this session has new evidence (marker changed, file broken or fixed) | told again on the next prompt or tool call: in force, ended or withheld |
+
+Each line names the decision id, scope, advisory or guard, the rule, the reason and the evidence ("in force:
+apps/web/package.json /testRunnerVersion is 1; it ends at >= 2"). A session hears each decision once per state.
+
+## Expiry (evaluated per checkout, never stored)
+
+One kind is evaluated now: `{"kind":"json-number","file":"apps/web/package.json","pointer":"/testRunnerVersion",
+"op":">=","value":2}`. The rule **ends** once the condition is true. The file is read from the current checkout at
+every retrieval (prompt, tool call, `why`, `show`, `list`) and right before every guard decision. No verdict is
+cached, so linked worktrees share one decision but each judges it against its own files.
+
+| Marker | State | Advisory recall | Guard |
+|---|---|---|---|
+| number, condition false (e.g. 1) | valid | told | enforced |
+| number, condition true (e.g. 2, 3) | expired | not told as guidance; an "no longer applies" notice names the id | off |
+| file missing, malformed JSON, field missing, or not a finite number (`"2"`, `null`, `true`, object) | unknown | withheld, with the reason; Claude is told not to rely on it | suspended |
+| `date` expiry | deferred (not evaluated yet) | told | enforced |
+
 ## What it writes, and where
 
 | Project kind | Store |
@@ -60,6 +91,22 @@ Inside the store:
 - `pending-failure.json`: the last failed shell command per session (secrets redacted), kept 10 minutes at most,
   removed once paired with a recovery or expired.
 - `rejected.json`: hashes of command pairs you rejected as lessons, so they aren't proposed again. No text.
+- `sessions.json`: per session (8-character prefix), which decision ids it has been told and in which state
+  (`valid:1`, `expired:2`, or `unknown:<reason>`, where the reason names the project-relative marker file). No rule
+  text. 12 hours, 50 sessions.
+
+### What persists about one decision, and what `forget` removes
+
+| Data | Where | Removed by `forget` |
+|---|---|---|
+| Rule text, reason, scope, expiry, every earlier revision | `decisions/<id>.json` | yes (file deleted) |
+| Your words (`source.quote`) and its salted hash (`source.quoteKey`) | `decisions/<id>.json` | yes |
+| The same salted hash among your recent message hashes | `prompts.json` | yes (that hash is dropped) |
+| Other message hashes (other sentences), the salt | `prompts.json` | no: not tied to the decision; aged out after 12 h / 50 messages |
+| Lines naming the id (event, validity, action) | `events.jsonl` | yes |
+| "Already told" state for the id | `sessions.json` | yes |
+| That the id existed, and when it was forgotten | `decisions/<id>.forgotten` | stays (no text) |
+| Inferred-lesson evidence (two commands, times, count) | in the decision file | yes; a rejected pair leaves only its hash in `rejected.json` |
 - `locks/`: short-lived write locks.
 
 The plugin never edits the project's `CLAUDE.md` and makes no network calls. Secrets (API keys, tokens,
@@ -151,6 +198,7 @@ Interactive Claude Code asks before each tool. In `-p` mode nothing can be asked
 | Run | `--allowedTools` |
 |---|---|
 | Learn from a correction | `Skill(never-say-it-twice:learn)` `mcp__plugin_never-say-it-twice_nsit__save` |
+| Recall while working | none: hooks inject it. Only the project commands themselves need permission |
 | Confirm / reject a proposed lesson | `Skill(never-say-it-twice:review)` and `mcp__plugin_never-say-it-twice_nsit__confirm` or `__reject` |
 | Change a scope | `Skill(never-say-it-twice:review)` `mcp__plugin_never-say-it-twice_nsit__rescope` |
 | Ask why | `Skill(never-say-it-twice:why)` |

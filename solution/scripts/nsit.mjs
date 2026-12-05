@@ -28,6 +28,8 @@ import {
 import { recordPrompt } from './lib/prompts.mjs';
 import { noteFailure, noteSuccess, proposals } from './lib/lessons.mjs';
 import { describe, why as whyText } from './lib/ops.mjs';
+import { evaluate, inForce } from './lib/expiry.mjs';
+import { findPackages, packagesInPrompt, packagesInCommand, operationsOf, applicable, recallContext } from './lib/recall.mjs';
 
 // ---------- conversational capture ----------
 
@@ -87,6 +89,7 @@ export function matchGuard(decisions, toolName, toolInput) {
 // Never prompt text, command text (not even its first word, which can be a private path), output or file paths.
 const EVENTS_MAX_BYTES = 256 * 1024;
 
+// Allowed extra fields: decision (pass/deny), id, outcome, proposal, validity, action, reconsidered.
 function observe(storeDir, event, input, extra = {}) {
   try {
     const line = JSON.stringify({
@@ -127,9 +130,33 @@ async function runHook(event) {
   try { input = JSON.parse((await readStdin()) || '{}'); } catch { /* malformed input: treat as empty */ }
   const { storeDir, kind } = hookStore(input);
 
+  const projectDir = hookStore(input).projectDir;
+  const session = String(input.session_id ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8);
+
   if (event === 'PreToolUse') {
-    const g = matchGuard(listDecisions(storeDir), input.tool_name, input.tool_input);
-    observe(storeDir, event, input, g ? { decision: 'deny', id: g.id } : { decision: 'pass' });
+    const all = listDecisions(storeDir);
+    // Guards: re-evaluated against this checkout right now, every time. An expired or unknown condition switches
+    // the guard off for this call; nothing from an earlier call (or an earlier injection) is reused.
+    const live = [], off = [];
+    for (const d of all) {
+      if (!d.enforcement?.consent) continue;
+      const v = evaluate(d, projectDir);
+      (inForce(v) ? live : off).push({ d, v });
+    }
+    const g = matchGuard(live.map(x => x.d), input.tool_name, input.tool_input);
+    const stale = g ? null : off.find(x => matchGuard([x.d], input.tool_name, input.tool_input));
+    observe(storeDir, event, input, g ? { decision: 'deny', id: g.id, validity: evaluate(g, projectDir).state }
+      : stale ? { decision: 'pass', id: stale.d.id, validity: stale.v.state, action: stale.v.state === 'expired' ? 'guard-expired' : 'guard-suspended' }
+        : { decision: 'pass' });
+    if (!g && SHELL_TOOLS.has(input.tool_name)) {
+      // Deferred recall: the command shows which package this is about.
+      const cmd = input.tool_input?.command;
+      const cwdRel = input.cwd ? path.relative(projectDir, input.cwd).replace(/\\/g, '/') : '';
+      const pkgs = packagesInCommand(cmd, cwdRel && !cwdRel.startsWith('..') ? cwdRel : '', findPackages(projectDir));
+      const r = recallContext(storeDir, projectDir, session, applicable(all, pkgs, operationsOf(cmd), { fromCommand: true }));
+      for (const rec of r.records) observe(storeDir, 'Recall', input, rec);
+      if (r.text) emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: r.text } });
+    }
     if (g) {
       emit({
         hookSpecificOutput: {
@@ -144,7 +171,6 @@ async function runHook(event) {
     }
     return;
   }
-  const session = String(input.session_id ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8);
   if (event === 'PostToolUseFailure') {
     observe(storeDir, event, input, { outcome: 'failure' });
     if (SHELL_TOOLS.has(input.tool_name) && !input.is_interrupt) noteFailure(storeDir, session, input.tool_input?.command);
@@ -153,7 +179,7 @@ async function runHook(event) {
   if (event === 'PostToolUse') {
     if (!SHELL_TOOLS.has(input.tool_name)) { observe(storeDir, event, input, { outcome: 'success' }); return; }
     const r = noteSuccess(storeDir, {
-      session, command: input.tool_input?.command, projectDir: hookStore(input).projectDir, cwd: input.cwd,
+      session, command: input.tool_input?.command, projectDir, cwd: input.cwd,
     });
     observe(storeDir, event, input, { outcome: 'success', ...(r ? { proposal: r.decision.id } : {}) });
     if (r) {
@@ -174,14 +200,20 @@ async function runHook(event) {
   observe(storeDir, event, input);
   if (event === 'UserPromptSubmit') {
     if (typeof input.prompt === 'string') { ensureProject(storeDir, kind); recordPrompt(storeDir, input.prompt, session); }
-    const ctx = promptContext(storeDir, input.prompt);
+    // Scoped recall: a prompt naming a package and an operation gets that package's decisions now, before the
+    // first tool call. A prompt naming no package gets only project-wide ones; the rest wait for PreToolUse.
+    const all = listDecisions(storeDir);
+    const named = packagesInPrompt(input.prompt, findPackages(projectDir));
+    const r = recallContext(storeDir, projectDir, session, applicable(all, named, operationsOf(input.prompt)));
+    for (const rec of r.records) observe(storeDir, 'Recall', input, rec);
+    const ctx = [r.text, promptContext(storeDir, input.prompt)].filter(Boolean).join('\n\n');
     if (ctx) emit({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } });
     return;
   }
   if (event === 'SessionStart') {
     sweepTemp(storeDir);
     const active = listDecisions(storeDir);
-    const guards = active.filter(d => d.enforcement?.consent).length;
+    const guards = active.filter(d => d.enforcement?.consent && inForce(evaluate(d, projectDir))).length;
     const pending = proposals(storeDir).length;
     if (active.length) ensureProject(storeDir, kind);
     emit({
@@ -190,7 +222,8 @@ async function runHook(event) {
         additionalContext:
           `Never Say It Twice is active in this project: ${active.length} remembered decision(s), ${guards} guard(s)` +
           (pending ? `, ${pending} proposed lesson(s) awaiting the user` : '') + '. ' +
-          `Use the never-say-it-twice:recall skill to look a decision up, and never-say-it-twice:why to see guards.`,
+          `Decisions that apply to a request are shown when it names the package and task, or when a command reaches ` +
+          `that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards.`,
       },
     });
   }

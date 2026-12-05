@@ -214,7 +214,9 @@ test('why shows attribution; rescope keeps the id; forget removes the decision, 
 
   assert.equal(call(p, 'forget', { id: d.id, quote: 'forget it' }).ok, false);
   say(p, `/never-say-it-twice:forget ${d.id}`);
+  assert.ok(fs.readFileSync(path.join(storeOf(p), 'prompts.json'), 'utf8').includes(d.source.quoteKey));
   assert.ok(call(p, 'forget', { id: d.id, quote: d.id }).ok);
+  assert.ok(!fs.readFileSync(path.join(storeOf(p), 'prompts.json'), 'utf8').includes(d.source.quoteKey));
   assert.match(call(p, 'show', { id: d.id }).text, /forgotten/);
   // Only the tombstone (id and time, no payload) still names it.
   assert.deepEqual(grepTree(storeOf(p), new RegExp(`legacy runner|timezone|apps/\\*\\*|"${d.id}"`)).filter(f => !f.endsWith('.forgotten')), []);

@@ -3,11 +3,13 @@
 Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
 plugin docs are `solution/README.md`.
 
-## Where things stand (after Step 04)
+## Where things stand (after Step 05)
 
 - **Plugin:** `solution/`. Hooks go through `scripts/nsit.mjs`; an MCP server `scripts/mcp.mjs` (`.mcp.json`, server
   `nsit`) gives skills structured tools. Modules in `scripts/lib/`: `identity`, `store`, `redact`, `prompts`
-  (quote verification by salted sentence hashes), `lessons` (failure then recovery to a proposal), `ops`.
+  (quote verification by salted sentence hashes), `lessons` (failure then recovery to a proposal), `ops`,
+  `expiry` (json-number end condition, evaluated per checkout, never cached), `recall` (package and operation
+  targeting, per-session "already told" memory in `sessions.json`).
 - **Skills:** `learn` (Claude-invoked capture), `remember` and `forget` (user-only), `review` (confirm, reject,
   rescope), `why`, `recall`. None uses `Bash(node:*)` any more.
 - **Storage:** one JSON file per decision, in `<repo>/.git/never-say-it-twice/` (non-git folders:
@@ -15,10 +17,18 @@ plugin docs are `solution/README.md`.
   `advisory | guard`.
 - **Guards:** a decision with `enforcement.consent: true`, set only by `guard add … --yes`. PreToolUse denies a
   matching Bash **or PowerShell** command (PowerShell was missed until Step 04).
-- **Tests:** `node --test "solution/tests/*.test.mjs"`, 24 tests.
+- **Recall:** UserPromptSubmit injects decisions for a named package and operation; a prompt with no package gets
+  project-wide ones only, and package ones arrive at PreToolUse once a command reaches the package. Seen decisions
+  are re-told when their evidence changes.
+- **Expiry:** valid / expired / unknown (missing file, malformed JSON, missing field, non-number) / deferred (date).
+  Unknown withholds guidance and suspends a guard. Guards are re-evaluated right before every PreToolUse decision.
+- **Tests:** `node --test "solution/tests/*.test.mjs"`, 33 tests.
+- **Evidence:** `evidence/step05/` holds sanitized traces of every Step 05 host run and a summary table.
 - **Test targets:** a fixture template monorepo outside this repo, written as `<trials>/_template`, with
   `apps/web` (`testRunnerVersion: 1` in `apps/web/package.json`, the Step 05 expiry marker), `apps/api`, and
   `apps/web/scripts/test.mjs`. Its default runner exits 1; `--runner legacy` passes. Each trial copies it fresh.
+  Step 05 uses `<trials>/_template5`: apps/web with `test.mjs` (default) and `test-legacy.mjs`, apps/mobile, apps/api;
+  every runner passes and appends a distinct receipt under `receipts/` (gitignored).
 
 ## How to test for real
 
@@ -46,7 +56,7 @@ plugin docs are `solution/README.md`.
 
 - Never edit the target's `CLAUDE.md`. Recall goes through scoped hook context.
 - A guard needs explicit consent for the specific command and scope.
-- Expiry is stored now (`date`, `json-number`) and evaluated in Step 05. The demo marker is the numeric
+- Expiry: `json-number` is evaluated per checkout since Step 05; `date` is stored but not evaluated. The demo marker is the numeric
   `testRunnerVersion` in `apps/web/package.json` (1 now, 2 ends the legacy-runner rule). Branch-merge detection is a
   possible extension.
 - Every write from a session quotes the user's words, checked against hashes of what they sent. Confirming or
@@ -64,6 +74,11 @@ plugin docs are `solution/README.md`.
 - Lesson pairing is a heuristic: same program, a shared meaningful word, a different command, within 10 minutes in
   one session. An unrelated success in between doesn't break the pair.
 
-## Next: Step 05
+- Step 05 runs: see `evidence/step05/README.md` (A legacy first, B mobile with no web injection, C default after
+  the marker moved to 2, D unknown withheld, restored, worktrees disagreeing, mid-session reconsideration, E
+  deferred, G guard expiry in one session).
 
-Expiry evaluation (date and `json-number` on `apps/web/package.json#/testRunnerVersion`).
+## Next: Step 06
+
+Not started. Open from Step 05: date and branch-merge expiry; the deferred case can't change a command already
+chosen; the interactive terminal path is still unwatched.

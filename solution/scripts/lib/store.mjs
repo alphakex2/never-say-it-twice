@@ -144,9 +144,18 @@ export function validateExpiry(e) {
   return { kind: 'json-number', file: e.file.replace(/\\/g, '/'), pointer: e.pointer, op: e.op, value: e.value };
 }
 
+const OPERATIONS = new Set(['test', 'build', 'lint', 'deploy', 'start']);
+
+// Where (project-relative globs) and, optionally, for which operations (test, build, ...) a decision applies.
 function cleanScope(s) {
   const paths = (s?.paths ?? ['**']).map(p => cleanText(p, 'scope.paths', { max: 200 }).replace(/\\/g, '/'));
-  return { paths: paths.length ? paths : ['**'] };
+  const out = { paths: paths.length ? paths : ['**'] };
+  if (Array.isArray(s?.operations) && s.operations.length) {
+    const bad = s.operations.filter(o => !OPERATIONS.has(o));
+    if (bad.length) throw new StoreError('invalid', `scope.operations must be among: ${[...OPERATIONS].join(', ')}`);
+    out.operations = [...new Set(s.operations)];
+  }
+  return out;
 }
 
 // Advisory (the default) means Claude is told the rule; guard means a matching command is blocked. Only a guard
@@ -270,13 +279,15 @@ export function reviseDecision(storeDir, id, expectRevision, changes) {
 
 export function forgetDecision(storeDir, id) {
   return withLock(storeDir, id, () => {
-    getDecision(storeDir, id); // throws if missing or already forgotten
+    const cur = getDecision(storeDir, id); // throws if missing or already forgotten
     const dir = decisionsDir(storeDir);
     // The decision file holds every revision, so removing it removes the whole history. Stray temp files from
     // an interrupted write could still hold the text: remove those too.
     for (const n of fs.readdirSync(dir)) if (n === `${id}.json` || n.startsWith(`${id}.json.`)) retry(() => fs.rmSync(path.join(dir, n), { force: true }));
     writeAtomic(tombOf(storeDir, id), { id, forgottenAt: now() });
     scrubEvents(storeDir, id);
+    scrubSessions(storeDir, id);
+    if (cur.source?.quoteKey) scrubPromptHash(storeDir, cur.source.quoteKey);
     return { id, forgotten: true };
   });
 }
@@ -300,6 +311,27 @@ function scrubEvents(storeDir, id) {
   try { lines = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean); } catch { return; }
   const kept = lines.filter(l => !l.includes(`"${id}"`));
   if (kept.length !== lines.length) writeAtomic(f, null, kept.length ? kept.join('\n') + '\n' : '');
+}
+
+// Drop the salted hash of the quoted sentence from prompts.json (see prompts.mjs), so nothing that fingerprints the
+// user's words for this decision stays behind.
+function scrubPromptHash(storeDir, key) {
+  const f = path.join(storeDir, 'prompts.json');
+  let p;
+  try { p = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
+  if (!Array.isArray(p.entries)) return;
+  for (const e of p.entries) e.hashes = (e.hashes ?? []).filter(h => h !== key);
+  writeAtomic(f, p);
+}
+
+// Drop the id from every session's "already told" list (sessions.json, see recall.mjs).
+function scrubSessions(storeDir, id) {
+  const f = path.join(storeDir, 'sessions.json');
+  let all;
+  try { all = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
+  let changed = false;
+  for (const v of Object.values(all)) if (v?.seen && id in v.seen) { delete v.seen[id]; changed = true; }
+  if (changed) writeAtomic(f, all);
 }
 
 // A proposed lesson becomes active only when the user confirms it; it stays advisory.

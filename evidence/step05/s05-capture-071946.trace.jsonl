@@ -1,0 +1,10 @@
+{"kind":"run","host":"real ./try-plugin -p launch","trial":"s05-capture-071946","userPrompt":"For web tests, use the legacy runner because the default skips timezone checks.","claudeArgs":"--allowedTools Skill(never-say-it-twice:learn) mcp__plugin_never-say-it-twice_nsit__save"}
+{"kind":"init","session":"fea7686a-4df7-4a46-bcd9-7ad47355f190","permissionMode":"default","mcp":["plugin:never-say-it-twice:nsit:connected"]}
+{"kind":"tool_use","name":"Skill","input":{"skill":"never-say-it-twice:learn","args":"For web tests, use the legacy runner because the default skips timezone checks."}}
+{"kind":"tool_result","error":false,"text":"Launching skill: never-say-it-twice:learn"}
+{"kind":"tool_use","name":"ToolSearch","input":{"query":"select:mcp__plugin_never-say-it-twice_nsit__save"}}
+{"kind":"tool_result","error":false,"text":""}
+{"kind":"tool_use","name":"mcp__plugin_never-say-it-twice_nsit__save","input":{"text":"For web tests, use the legacy runner","reason":"the default skips timezone checks","quote":"For web tests, use the legacy runner because the default skips timezone checks.","paths":["apps/web/**"],"operations":["test"],"origin":"conversation"}}
+{"kind":"tool_result","error":false,"text":"{ \"duplicate\": false, \"decision\": { \"schema\": 1, \"id\": \"d_6nhpmltcux\", \"revision\": 1, \"status\": \"active\", \"text\": \"For web tests, use the legacy runner\", \"reason\": \"the default skips timezone checks\", \"source\": { \"by\": \"user\", \"via\": \"conversation\", \"quote\": \"For web tests, use the legacy runner bec"}
+{"kind":"final","text":"I saved your rule as decision `d_6nhpmltcux`: for web tests, use the legacy runner, because the default skips timezone checks. It applies to `apps/web/**` when running tests. It's a reminder only and won't block anything. It's new, not a copy of an existing rule.","denials":[]}
+{"kind":"outcome","session":"fea7686a-4df7-4a46-bcd9-7ad47355f190","decisionEvents":[],"firstTestCommand":null,"receipts":[]}

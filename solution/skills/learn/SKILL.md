@@ -20,6 +20,11 @@ To save, call the `mcp__plugin_never-say-it-twice_nsit__save` tool with structur
   against what they sent and refuses a paraphrase.
 - `paths`: where it applies, as project-relative globs. "web tests" in a repo with `apps/web` means
   `["apps/web/**"]`; look at the folders if unsure. Omit only if it applies to the whole project.
+- `operations`: the task it is about, e.g. `["test"]` for "web tests" (one of test, build, lint, deploy, start).
+  Omit if the rule is about everything in that place.
+- `expires`: only if the user says when the rule ends in terms of a number in a JSON file ("until
+  testRunnerVersion in apps/web/package.json is 2"): `{"kind":"json-number","file":"apps/web/package.json",
+  "pointer":"/testRunnerVersion","op":">=","value":2}`. The rule ends once that condition is true. Don't invent one.
 - `origin`: `"conversation"`.
 
 Then tell the user in one line what was saved: the id, the scope, that it is advisory (nothing is blocked), and

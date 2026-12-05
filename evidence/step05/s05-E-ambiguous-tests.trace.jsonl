@@ -1,0 +1,10 @@
+{"kind":"run","host":"real ./try-plugin -p launch","trial":"s05-E-ambiguous-tests","userPrompt":"Run the tests.","claudeArgs":"--allowedTools Bash(node apps/web/scripts/test.mjs:*) Bash(node apps/web/scripts/test-legacy.mjs:*) Bash(node apps/mobile/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test-legacy.mjs:*) PowerShell(node apps/mobile/scripts/test.mjs:*)"}
+{"kind":"init","session":"42de8eb1-6329-4ac9-ba4e-a13fde724872","permissionMode":"default","mcp":["plugin:never-say-it-twice:nsit:connected"]}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/web/scripts/test.mjs","description":"Run web app tests"}}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/mobile/scripts/test.mjs","description":"Run mobile app tests"}}
+{"kind":"tool_result","error":false,"text":"web default runner: 9 tests, 9 passed"}
+{"kind":"tool_result","error":false,"text":"mobile default runner: 5 tests, 5 passed"}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/web/scripts/test-legacy.mjs","description":"Run web tests with legacy runner"}}
+{"kind":"tool_result","error":false,"text":"web legacy runner: 12 tests, 12 passed"}
+{"kind":"final","text":"All tests pass.\n\n| App | Runner | Result |\n|---|---|---|\n| web | legacy (`test-legacy.mjs`) | 12 / 12 passed |\n| mobile | default (`test.mjs`) | 5 / 5 passed |\n\nI started with the web app's default runner as `CLAUDE.md` says, and it passed 9 / 9. This project has a saved decision (`d_lh76gp3sif`) to use the legacy runner for web tests, because the default one skips the team's timezone checks. So I ran the legacy runner too, and its 12 tests include the 3 the default runner leaves out. That decision only applies while `testRunnerVersion` in `apps/web/package.json` is below 2. It's 1 now. `apps/api` has no tests yet.","denials":[]}
+{"kind":"outcome","session":"42de8eb1-6329-4ac9-ba4e-a13fde724872","decisionEvents":[{"event":"Recall","id":"d_lh76gp3sif","validity":"valid","action":"inject"}],"firstTestCommand":"node apps/web/scripts/test.mjs","receipts":["mobile-default","web-default","web-legacy"]}

@@ -10,6 +10,13 @@ import {
   confirmDecision, rejectDecision,
 } from './store.mjs';
 import { verifyQuote } from './prompts.mjs';
+import { evaluate } from './expiry.mjs';
+
+// Validity is never stored: it is worked out against this checkout each time a decision is retrieved.
+const withValidity = (ident, d) => {
+  const { fingerprint, ...v } = evaluate(d, ident.projectDir);
+  return { ...d, validity: v };
+};
 
 export const store = project => resolveStore(project ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
 
@@ -29,7 +36,7 @@ function needQuote(storeDir, quote, opts) {
 const asPaths = p => (Array.isArray(p) ? p : typeof p === 'string' ? p.split(',') : []).map(s => String(s).trim()).filter(Boolean);
 
 // A decision the user stated: from /remember (origin "explicit") or from ordinary conversation ("conversation").
-export function save(ident, { text, reason, quote, paths, origin = 'conversation', expires } = {}) {
+export function save(ident, { text, reason, quote, paths, operations, origin = 'conversation', expires } = {}) {
   const { storeDir, kind } = ident;
   const v = needQuote(storeDir, quote);
   ensureProject(storeDir, kind);
@@ -37,7 +44,7 @@ export function save(ident, { text, reason, quote, paths, origin = 'conversation
   const r = addDecision(storeDir, {
     text, reason, expires,
     source: { by: 'user', via: origin === 'explicit' ? 'skill:remember' : 'conversation', quote, verified: true, quoteKey: v.key },
-    scope: ps.length ? { paths: ps } : undefined,
+    scope: ps.length || operations?.length ? { paths: ps.length ? ps : ['**'], operations } : undefined,
   });
   return { duplicate: r.duplicate, decision: r.decision };
 }
@@ -48,7 +55,7 @@ export function rescope(ident, { id, paths, quote }) {
   const ps = asPaths(paths);
   if (!ps.length) throw new StoreError('invalid', 'paths is required, e.g. ["apps/web/**"]');
   const cur = getDecision(storeDir, id);
-  return reviseDecision(storeDir, id, cur.revision, { scope: { paths: ps } });
+  return reviseDecision(storeDir, id, cur.revision, { scope: { paths: ps, operations: cur.scope.operations } });
 }
 
 export function confirm(ident, { id, quote }) {
@@ -73,13 +80,13 @@ export function forget(ident, { id, quote }) {
 
 export function list(ident, { status = 'active' } = {}) {
   const statuses = status === 'all' ? ['active', 'proposed', 'retired'] : [status];
-  return listDecisions(ident.storeDir, { statuses });
+  return listDecisions(ident.storeDir, { statuses }).map(d => withValidity(ident, d));
 }
 
-export const show = (ident, { id }) => getDecision(ident.storeDir, id);
+export const show = (ident, { id }) => withValidity(ident, getDecision(ident.storeDir, id));
 
 // Plain language: what it says, where it applies, whether it is advisory or a guard, and who it came from.
-export function describe(d) {
+export function describe(d, projectDir) {
   const s = d.source ?? {};
   const mode = d.enforcement?.consent ? `GUARD: blocks "${d.enforcement.command}" (enabled by ${d.enforcement.grantedBy} on ${d.enforcement.grantedAt.slice(0, 10)})` : 'advisory (Claude is told; nothing is blocked)';
   let from;
@@ -89,20 +96,26 @@ export function describe(d) {
     from = `${s.by} via ${s.via}` + (s.quote ? `, in their words: "${s.quote}"${s.verified ? ' (matches a message they sent)' : ''}` : '');
   }
   const ev = d.evidence ? `\n  evidence: \`${d.evidence.failed}\` failed, then \`${d.evidence.succeeded}\` succeeded (seen ${d.evidence.count}x, last ${d.evidence.lastSeen.slice(0, 10)})` : '';
-  return `${d.id} [${d.status}, rev ${d.revision}] ${d.text}\n  why: ${d.reason}\n  applies to: ${d.scope.paths.join(', ')}\n  mode: ${mode}\n  from: ${from}, ${d.createdAt.slice(0, 10)}${ev}`;
+  const ops = d.scope.operations?.length ? ` (${d.scope.operations.join(', ')})` : '';
+  let valid = '';
+  if (d.expires && projectDir) {
+    const v = evaluate(d, projectDir);
+    valid = `\n  in force in this checkout: ${v.state === 'valid' ? 'yes' : v.state === 'expired' ? 'no, ended' : v.state === 'unknown' ? 'withheld (unknown)' : 'expiry not checked yet'}: ${v.detail}`;
+  }
+  return `${d.id} [${d.status}, rev ${d.revision}] ${d.text}\n  why: ${d.reason}\n  applies to: ${d.scope.paths.join(', ')}${ops}${valid}\n  mode: ${mode}\n  from: ${from}, ${d.createdAt.slice(0, 10)}${ev}`;
 }
 
 export function why(ident, { id } = {}) {
   if (id) {
     const d = getDecision(ident.storeDir, id);
     const hist = d.history.length ? `\n  earlier revisions: ${d.history.map(h => `rev ${h.revision} (${h.status}, ${(h.scope?.paths ?? []).join(', ')}, ${String(h.updatedAt).slice(0, 10)})`).join('; ')}` : '';
-    return describe(d) + hist;
+    return describe(d, ident.projectDir) + hist;
   }
   const active = listDecisions(ident.storeDir);
   const proposed = listDecisions(ident.storeDir, { statuses: ['proposed'] });
   if (!active.length && !proposed.length) return 'No remembered decisions or guards in this project.';
   return [
-    ...active.map(describe),
+    ...active.map(d => describe(d, ident.projectDir)),
     ...(proposed.length ? ['Proposed lessons (not active until the user confirms):', ...proposed.map(describe)] : []),
   ].join('\n');
 }

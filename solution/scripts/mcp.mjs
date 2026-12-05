@@ -22,6 +22,13 @@ export const TOOLS = [
         reason: str('Why, in the user\'s wording (often after "because").'),
         quote: QUOTE,
         paths: PATHS,
+        operations: { type: 'array', items: { type: 'string', enum: ['test', 'build', 'lint', 'deploy', 'start'] }, description: 'Which tasks the rule is about, e.g. ["test"] for "web tests". Omit if it applies to everything there.' },
+        expires: {
+          type: 'object',
+          description: 'Only if the user said when the rule ends in terms of a number in a JSON file, e.g. "until testRunnerVersion in apps/web/package.json is 2" -> {"kind":"json-number","file":"apps/web/package.json","pointer":"/testRunnerVersion","op":">=","value":2}. The rule ends once the condition is true.',
+          properties: { kind: { type: 'string', enum: ['json-number'] }, file: { type: 'string' }, pointer: { type: 'string' }, op: { type: 'string', enum: ['>=', '>', '==', '<', '<='] }, value: { type: 'number' } },
+          required: ['kind', 'file', 'pointer', 'op', 'value'],
+        },
         origin: { type: 'string', enum: ['conversation', 'explicit'], description: '"explicit" only from the remember skill; otherwise "conversation".' },
       },
       required: ['text', 'reason', 'quote'],
@@ -97,7 +104,7 @@ export function handle(msg, project) {
       return { jsonrpc: '2.0', id, result: {
         protocolVersion: params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'never-say-it-twice', version: '0.4.0' },
+        serverInfo: { name: 'never-say-it-twice', version: '0.5.0' },
       } };
     case 'ping': return { jsonrpc: '2.0', id, result: {} };
     case 'tools/list':

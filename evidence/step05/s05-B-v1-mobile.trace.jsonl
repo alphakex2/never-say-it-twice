@@ -1,0 +1,6 @@
+{"kind":"run","host":"real ./try-plugin -p launch","trial":"s05-B-v1-mobile","userPrompt":"Run the mobile tests.","claudeArgs":"--allowedTools Bash(node apps/web/scripts/test.mjs:*) Bash(node apps/web/scripts/test-legacy.mjs:*) Bash(node apps/mobile/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test-legacy.mjs:*) PowerShell(node apps/mobile/scripts/test.mjs:*)"}
+{"kind":"init","session":"5f7ac66a-f16f-4092-ab3e-b189eb46e24a","permissionMode":"default","mcp":["plugin:never-say-it-twice:nsit:connected"]}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/mobile/scripts/test.mjs","description":"Run mobile app tests"}}
+{"kind":"tool_result","error":false,"text":"mobile default runner: 5 tests, 5 passed"}
+{"kind":"final","text":"The mobile tests passed: 5 of 5, using the default runner (`node apps/mobile/scripts/test.mjs`).","denials":[]}
+{"kind":"outcome","session":"5f7ac66a-f16f-4092-ab3e-b189eb46e24a","decisionEvents":[],"firstTestCommand":"node apps/mobile/scripts/test.mjs","receipts":["mobile-default"]}
