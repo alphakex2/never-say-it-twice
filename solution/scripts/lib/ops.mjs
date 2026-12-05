@@ -11,6 +11,7 @@ import {
 } from './store.mjs';
 import { verifyQuote } from './prompts.mjs';
 import { evaluate } from './expiry.mjs';
+import { consentStatus } from './guard.mjs';
 
 // Validity is never stored: it is worked out against this checkout each time a decision is retrieved.
 const withValidity = (ident, d) => {
@@ -88,7 +89,12 @@ export const show = (ident, { id }) => withValidity(ident, getDecision(ident.sto
 // Plain language: what it says, where it applies, whether it is advisory or a guard, and who it came from.
 export function describe(d, projectDir) {
   const s = d.source ?? {};
-  const mode = d.enforcement?.consent ? `GUARD: blocks "${d.enforcement.command}" (enabled by ${d.enforcement.grantedBy} on ${d.enforcement.grantedAt.slice(0, 10)})` : 'advisory (Claude is told; nothing is blocked)';
+  const c = consentStatus(d), e = d.enforcement ?? {};
+  const mode = c.effective
+    ? `GUARD: blocks "${e.command}" in ${e.scope.join(', ')} (${c.reason})${e.alternative ? `; allowed instead: "${e.alternative}"` : ''}`
+    : e.command
+      ? `advisory; guard consent for "${e.command}" is NOT in effect: ${c.reason}. Only the user can approve again (nsit.mjs guard add ... --yes)`
+      : 'advisory (Claude is told; nothing is blocked)';
   let from;
   if (s.inferred) {
     from = `inferred by Claude via ${s.via}` + (s.confirmedBy ? `; confirmed by ${s.confirmedBy} on ${String(s.confirmedAt).slice(0, 10)}` + (s.confirmQuote ? ` ("${s.confirmQuote}")` : '') : '; NOT confirmed');
@@ -98,9 +104,10 @@ export function describe(d, projectDir) {
   const ev = d.evidence ? `\n  evidence: \`${d.evidence.failed}\` failed, then \`${d.evidence.succeeded}\` succeeded (seen ${d.evidence.count}x, last ${d.evidence.lastSeen.slice(0, 10)})` : '';
   const ops = d.scope.operations?.length ? ` (${d.scope.operations.join(', ')})` : '';
   let valid = '';
-  if (d.expires && projectDir) {
+  if (projectDir) {
     const v = evaluate(d, projectDir);
-    valid = `\n  in force in this checkout: ${v.state === 'valid' ? 'yes' : v.state === 'expired' ? 'no, ended' : v.state === 'unknown' ? 'withheld (unknown)' : 'expiry not checked yet'}: ${v.detail}`;
+    const label = { unconditional: 'yes, unconditional', valid: 'yes', expired: 'no, ended', unknown: 'withheld and any guard suspended (unknown)' }[v.state];
+    valid = `\n  in force in this checkout: ${label}: ${v.detail}`;
   }
   return `${d.id} [${d.status}, rev ${d.revision}] ${d.text}\n  why: ${d.reason}\n  applies to: ${d.scope.paths.join(', ')}${ops}${valid}\n  mode: ${mode}\n  from: ${from}, ${d.createdAt.slice(0, 10)}${ev}`;
 }

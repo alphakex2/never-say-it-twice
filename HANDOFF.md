@@ -3,27 +3,32 @@
 Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
 plugin docs are `solution/README.md`.
 
-## Where things stand (after Step 05)
+## Where things stand (after Step 06)
 
 - **Plugin:** `solution/`. Hooks go through `scripts/nsit.mjs`; an MCP server `scripts/mcp.mjs` (`.mcp.json`, server
   `nsit`) gives skills structured tools. Modules in `scripts/lib/`: `identity`, `store`, `redact`, `prompts`
   (quote verification by salted sentence hashes), `lessons` (failure then recovery to a proposal), `ops`,
   `expiry` (json-number end condition, evaluated per checkout, never cached), `recall` (package and operation
-  targeting, per-session "already told" memory in `sessions.json`).
+  targeting, per-session "already told" memory in `sessions.json`), `guard` (Bash/PowerShell command parsing,
+  consent binding, verdicts).
 - **Skills:** `learn` (Claude-invoked capture), `remember` and `forget` (user-only), `review` (confirm, reject,
   rescope), `why`, `recall`. None uses `Bash(node:*)` any more.
 - **Storage:** one JSON file per decision, in `<repo>/.git/never-say-it-twice/` (non-git folders:
   `<folder>/.claude/never-say-it-twice/`). Statuses `active | proposed | retired`; `enforcement.mode` is
   `advisory | guard`.
-- **Guards:** a decision with `enforcement.consent: true`, set only by `guard add … --yes`. PreToolUse denies a
-  matching Bash **or PowerShell** command (PowerShell was missed until Step 04).
+- **Guards:** consent only from `nsit.mjs guard add … --yes` at the user's terminal, bound to the exact command,
+  the scope and the decision revision (`enforcement.boundRevision`, `enforcement.scope`). Any later revision lets it
+  lapse; `guard list` inspects, `guard revoke` / `guard clear` revoke. PreToolUse re-checks consent and expiry on
+  every call, resolves Bash and PowerShell command forms (table in `solution/README.md`), denies with the decision,
+  reason, evidence and alternative, and answers `ask` for opaque forms that mention the guarded script.
 - **Recall:** UserPromptSubmit injects decisions for a named package and operation; a prompt with no package gets
   project-wide ones only, and package ones arrive at PreToolUse once a command reaches the package. Seen decisions
   are re-told when their evidence changes.
-- **Expiry:** valid / expired / unknown (missing file, malformed JSON, missing field, non-number) / deferred (date).
-  Unknown withholds guidance and suspends a guard. Guards are re-evaluated right before every PreToolUse decision.
-- **Tests:** `node --test "solution/tests/*.test.mjs"`, 33 tests.
-- **Evidence:** `evidence/step05/` holds sanitized traces of every Step 05 host run and a summary table.
+- **Expiry:** unconditional / valid / expired / unknown (missing file, malformed JSON, missing field, non-number,
+  a stored date, an unrecognised kind). Unknown withholds guidance and suspends a guard.
+- **Tests:** `node --test "solution/tests/*.test.mjs"`, 37 tests.
+- **Evidence:** `evidence/step05/` and `evidence/step06/` hold sanitized traces of every host run and a summary
+  table each.
 - **Test targets:** a fixture template monorepo outside this repo, written as `<trials>/_template`, with
   `apps/web` (`testRunnerVersion: 1` in `apps/web/package.json`, the Step 05 expiry marker), `apps/api`, and
   `apps/web/scripts/test.mjs`. Its default runner exits 1; `--runner legacy` passes. Each trial copies it fresh.
@@ -56,7 +61,8 @@ plugin docs are `solution/README.md`.
 
 - Never edit the target's `CLAUDE.md`. Recall goes through scoped hook context.
 - A guard needs explicit consent for the specific command and scope.
-- Expiry: `json-number` is evaluated per checkout since Step 05; `date` is stored but not evaluated. The demo marker is the numeric
+- Expiry: `json-number` is evaluated per checkout since Step 05; a stored `date` (or unknown kind) is "unknown"
+  since Step 06. The demo marker is the numeric
   `testRunnerVersion` in `apps/web/package.json` (1 now, 2 ends the legacy-runner rule). Branch-merge detection is a
   possible extension.
 - Every write from a session quotes the user's words, checked against hashes of what they sent. Confirming or
@@ -78,7 +84,13 @@ plugin docs are `solution/README.md`.
   the marker moved to 2, D unknown withheld, restored, worktrees disagreeing, mid-session reconsideration, E
   deferred, G guard expiry in one session).
 
-## Next: Step 06
+- Step 06 runs: see `evidence/step06/README.md`. In `-p` mode a hook `ask` becomes a denial. Claude Code itself
+  refuses compound commands that change directory unless each part is allowed. Claude often declines a guarded
+  command on its own once recall shows the guard; a direct user request was needed to witness some verdicts.
 
-Not started. Open from Step 05: date and branch-merge expiry; the deferred case can't change a command already
-chosen; the interactive terminal path is still unwatched.
+## Next: Step 07
+
+Not started. Open from Step 06: interactive terminal and macOS not run; the updated `why` skill text was not
+exercised on the host (Claude answered from injected context); recall of a guard doesn't mention `guard revoke`;
+opaque forms that don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry deferred;
+with a package's package.json missing, that package isn't detected for recall either.

@@ -24,9 +24,9 @@ export function cliAsync(project, args, { env } = {}) {
   });
 }
 
-export function hook(project, event, input) {
+export function hook(project, event, input, env) {
   const body = typeof input === 'string' ? input : JSON.stringify({ session_id: 'test-session', cwd: project, ...input });
-  return spawnSync(process.execPath, [BIN, 'hook', event], { input: body, encoding: 'utf8', cwd: project, env: cleanEnv() });
+  return spawnSync(process.execPath, [BIN, 'hook', event], { input: body, encoding: 'utf8', cwd: project, env: { ...cleanEnv(), ...env } });
 }
 
 export function git(cwd, ...args) {

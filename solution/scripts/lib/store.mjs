@@ -161,11 +161,22 @@ function cleanScope(s) {
 // Advisory (the default) means Claude is told the rule; guard means a matching command is blocked. Only a guard
 // needs consent, and nothing but `guard add --yes` sets it: inferred lessons and repeated failures never do.
 function cleanEnforcement(e) {
-  if (!e || !e.consent) return { consent: false, mode: 'advisory' };
+  if (!e || !e.consent) {
+    const out = { consent: false, mode: 'advisory' };
+    if (e?.command) out.command = cleanText(e.command, 'enforcement.command', { max: 300 });
+    if (e?.alternative) out.alternative = cleanText(e.alternative, 'enforcement.alternative', { max: 300 });
+    if (e?.revoked) out.revoked = { at: e.revoked.at ?? now(), by: cleanText(e.revoked.by ?? 'user', 'revoked.by', { max: 100 }) };
+    if (e?.lapsed) out.lapsed = { atRevision: e.lapsed.atRevision, wasRevision: e.lapsed.wasRevision, reason: cleanText(e.lapsed.reason, 'lapsed.reason', { max: 300 }) };
+    return out;
+  }
   return {
     consent: true,
     mode: 'guard',
     command: cleanText(e.command, 'enforcement.command', { max: 300 }),
+    ...(e.alternative ? { alternative: cleanText(e.alternative, 'enforcement.alternative', { max: 300 }) } : {}),
+    // Bound below (addDecision / reviseDecision) to the revision and scope it is written with.
+    ...(Number.isInteger(e.boundRevision) ? { boundRevision: e.boundRevision } : {}),
+    ...(Array.isArray(e.scope) ? { scope: e.scope.map(String) } : {}),
     grantedBy: cleanText(e.grantedBy ?? 'user', 'enforcement.grantedBy', { max: 100 }),
     grantedAt: e.grantedAt ?? now(),
   };
@@ -243,6 +254,7 @@ export function addDecision(storeDir, input) {
     do { id = newId(); } while (fs.existsSync(fileOf(storeDir, id)) || fs.existsSync(tombOf(storeDir, id)));
     const t = now();
     const d = { schema: 1, id, revision: 1, status, ...draft, createdAt: t, updatedAt: t, history: [] };
+    if (d.enforcement.consent) d.enforcement = { ...d.enforcement, boundRevision: 1, scope: [...d.scope.paths] };
     writeAtomic(fileOf(storeDir, id), d);
     return { decision: d, duplicate: false };
   });
@@ -271,6 +283,17 @@ export function reviseDecision(storeDir, id, expectRevision, changes) {
     if (next.status === 'proposed' && next.enforcement.consent) throw new StoreError('consent', 'a proposed lesson cannot enforce anything');
     next.history = [...cur.history, Object.fromEntries(SNAPSHOT_FIELDS.filter(k => k in cur).map(k => [k, cur[k]]))];
     next.revision = cur.revision + 1;
+    // Guard consent is for one revision. Fresh consent in this change is bound to the new revision and scope; any
+    // other change to a guarded decision lets the consent lapse (it stays visible, and the user can approve again).
+    if ('enforcement' in changes && next.enforcement.consent) {
+      next.enforcement = { ...next.enforcement, boundRevision: next.revision, scope: [...next.scope.paths] };
+    } else if (!('enforcement' in changes) && cur.enforcement?.consent) {
+      const what = Object.keys(changes).join(', ') || 'revision';
+      next.enforcement = cleanEnforcement({
+        consent: false, command: cur.enforcement.command, alternative: cur.enforcement.alternative,
+        lapsed: { atRevision: next.revision, wasRevision: cur.enforcement.boundRevision ?? null, reason: `the decision changed (${what}) at revision ${next.revision}; consent was for revision ${cur.enforcement.boundRevision ?? '?'}` },
+      });
+    }
     next.updatedAt = now();
     writeAtomic(fileOf(storeDir, id), next);
     return next;

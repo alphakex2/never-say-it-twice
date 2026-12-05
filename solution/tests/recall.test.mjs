@@ -51,8 +51,7 @@ test('expiry: valid at 1, expired at 2; missing file, missing field, malformed J
   writeWeb(p, '{ "testRunnerVersion": 1, '); assert.match(evaluate(d, p).detail, /not valid JSON/);
   fs.rmSync(path.join(p, 'apps', 'web', 'package.json')); assert.match(evaluate(d, p).detail, /missing/);
   assert.equal(evaluate({ expires: { ...EXPIRES, file: '../outside.json' } }, p).state, 'unknown');
-  assert.equal(evaluate({ expires: { kind: 'date', on: '2000-01-01' } }, p).state, 'deferred');
-  assert.equal(evaluate({}, p).state, 'valid');
+  assert.equal(evaluate({}, p).state, 'unconditional');
 });
 
 test('targets: packages and operations from prompts and commands', () => {
@@ -142,8 +141,7 @@ test('linked worktrees share one decision but each checks its own marker', () =>
 
 test('an approved guard is re-checked right before every decision: expired or unknown never denies, no cached verdict', () => {
   const p = monorepo();
-  const g = JSON.parse(cli(p, ['guard', 'add', '--command', WEB_TEST, '--reason', 'the default skips timezone checks', '--yes']).stdout);
-  assert.equal(cli(p, ['revise', g.id, '--expect-revision', String(g.revision), '--expires', JSON.stringify(EXPIRES)]).status, 0);
+  const g = JSON.parse(cli(p, ['guard', 'add', '--command', WEB_TEST, '--paths', 'apps/web/**', '--reason', 'the default skips timezone checks', '--expires', JSON.stringify(EXPIRES), '--yes']).stdout);
   const deny = r => JSON.parse(r.stdout || '{}').hookSpecificOutput?.permissionDecision === 'deny';
   assert.ok(deny(run(p, WEB_TEST, 'sess-g')));
   assert.ok(!deny(run(p, 'node apps/web/scripts/test-legacy.mjs', 'sess-g')));

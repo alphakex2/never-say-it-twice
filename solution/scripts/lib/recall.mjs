@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listDecisions, writeAtomic, withLock } from './store.mjs';
 import { evaluate, inForce, describeCondition } from './expiry.mjs';
+import { consentStatus } from './guard.mjs';
 
 // ---------- packages ----------
 
@@ -95,7 +96,7 @@ const projectWide = d => d.scope.paths.some(p => p === '**' || p === '**/*');
 // rules with no operation are told once per session at the prompt, not again on the first shell command.
 export function applicable(decisions, pkgs, ops, { fromCommand = false } = {}) {
   return decisions.filter(d => {
-    if (d.enforcement?.consent && !d.expires) return false;     // plain guards speak through PreToolUse
+    if (d.source?.via === 'guard' && !d.expires) return false;  // plain guard records speak through PreToolUse
     const dops = decisionOps(d);
     if (dops.length && ops.length && !dops.some(o => ops.includes(o))) return false;
     if (dops.length && !ops.length) return false;
@@ -129,8 +130,8 @@ function withSession(storeDir, session, fn) {
 // ---------- what to say ----------
 
 function line(d, v) {
-  const cond = d.expires ? ` [${v.state === 'deferred' ? 'expiry not checked yet' : `in force: ${v.detail}`}]` : '';
-  const mode = d.enforcement?.consent ? 'guard' : 'advisory';
+  const cond = v.state === 'valid' ? ` [in force: ${v.detail}]` : '';
+  const mode = consentStatus(d).effective ? `guard${d.enforcement.alternative ? `; allowed instead: ${d.enforcement.alternative}` : ''}` : 'advisory';
   return `- ${d.id} (${d.scope.paths.join(', ')}; ${mode}): ${d.text}. Why: ${d.reason}${cond}`;
 }
 const endedLine = (d, v) => `- ${d.id} no longer applies: ${v.detail}. Do not follow it ("${d.text}"); use the project's normal command. Mention ${d.id} if you explain the choice.`;

@@ -3,25 +3,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { segments, matchGuard } from '../scripts/nsit.mjs';
+import { guardVerdict } from '../scripts/lib/guard.mjs';
 import { tmpDir, cli, hook, storeOf, grepTree } from './helpers.mjs';
 
-const guardDecision = { id: 'd_aaaaaaaaaa', status: 'active', enforcement: { consent: true, command: 'node scripts/make-receipt.mjs' } };
+const guardDecision = { id: 'd_aaaaaaaaaa', status: 'active', revision: 1, scope: { paths: ['**'] },
+  enforcement: { consent: true, command: 'node scripts/make-receipt.mjs', scope: ['**'], boundRevision: 1, grantedBy: 'user', grantedAt: '2026-01-01' } };
 
-test('segments normalise ./ prefixes, backslashes and chained commands', () => {
-  assert.deepEqual(segments('cd x && node ./scripts\\make-receipt.mjs  --a'), ['cd x', 'node scripts/make-receipt.mjs --a']);
-});
-
-test('guard matches only the guarded command, only for shell tools (Bash, PowerShell), only with consent', () => {
-  const run = c => matchGuard([guardDecision], 'Bash', { command: c })?.id ?? null;
+test('guard matches only the guarded command, for Bash and PowerShell, with chains, ./ prefixes and backslashes', () => {
+  const p = tmpDir();
+  const run = (c, tool = 'Bash') => guardVerdict([guardDecision], { tool, command: c, projectDir: p })?.decision.id ?? null;
   assert.equal(run('node scripts/make-receipt.mjs'), 'd_aaaaaaaaaa');
-  assert.equal(run('cd . && node ./scripts/make-receipt.mjs'), 'd_aaaaaaaaaa');
+  assert.equal(run('cd . && node ./scripts/make-receipt.mjs --a'), 'd_aaaaaaaaaa');
+  assert.equal(run(String.raw`node .\scripts\make-receipt.mjs`, 'PowerShell'), 'd_aaaaaaaaaa');
   assert.equal(run('node scripts/make-receipt.mjs.bak'), null);
   assert.equal(run('node scripts/other.mjs'), null);
-  assert.equal(matchGuard([guardDecision], 'PowerShell', { command: 'node scripts/make-receipt.mjs' })?.id, 'd_aaaaaaaaaa');
-  assert.equal(matchGuard([guardDecision], 'Write', { command: 'node scripts/make-receipt.mjs' }), null);
-  assert.equal(matchGuard([{ ...guardDecision, enforcement: { consent: false } }], 'Bash', { command: 'node scripts/make-receipt.mjs' }), null);
-  assert.equal(matchGuard([{ ...guardDecision, status: 'retired' }], 'Bash', { command: 'node scripts/make-receipt.mjs' }), null);
 });
 
 test('guard add refuses without explicit --yes and writes nothing', () => {

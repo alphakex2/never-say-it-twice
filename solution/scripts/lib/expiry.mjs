@@ -6,14 +6,18 @@
 // `file` (relative to the checkout root) satisfies `op value`. Example: testRunnerVersion >= 2 ends the
 // legacy-runner rule.
 //
-//   state      when                                                       effect
-//   valid      no expiry, or the number is readable and the end condition is false   guidance shown, guard enforced
+//   state          when                                                   effect
+//   unconditional  the decision has no end condition                      guidance shown, guard enforced
+//   valid          the number is readable and the end condition is false  guidance shown, guard enforced
 //   expired    the number is readable and the end condition is true       guidance withheld (an expiry notice
 //                                                                         names the id), guard off
 //   unknown    file missing, unreadable or malformed JSON, the field      guidance withheld, guard suspended
 //              missing, or its value not a finite number (a string "2",
 //              null, true, an object)
-//   deferred   an expiry kind not evaluated yet (date: a later step)      treated as valid, labelled deferred
+//   unknown    also: an end condition this version cannot evaluate yet    guidance withheld, guard suspended
+//              (a stored `date`), or a kind it does not recognise
+// "Unconditional" and "cannot be evaluated" are different: a rule with an end condition we cannot check is never
+// treated as if it had none.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -46,8 +50,9 @@ export function evaluate(decision, projectDir) {
     state, detail, ...(observed !== undefined ? { observed } : {}),
     fingerprint: `${state}:${observed === undefined ? detail : JSON.stringify(observed)}`,
   });
-  if (!e) return done('valid', 'no expiry');
-  if (e.kind !== 'json-number') return done('deferred', `${e.kind} expiry is not evaluated yet`);
+  if (!e) return done('unconditional', 'no end condition');
+  if (e.kind === 'date') return done('unknown', `its date end condition (${String(e.on).slice(0, 10)}) is not evaluated by this version`);
+  if (e.kind !== 'json-number') return done('unknown', `its end condition kind "${String(e.kind).slice(0, 40)}" is not recognised`);
 
   const rel = String(e.file).replace(/\\/g, '/');
   const file = path.resolve(projectDir, rel);
@@ -72,4 +77,4 @@ export function evaluate(decision, projectDir) {
 }
 
 // Guidance and guards apply only when the decision is in force here and now.
-export const inForce = v => v.state === 'valid' || v.state === 'deferred';
+export const inForce = v => v.state === 'valid' || v.state === 'unconditional';

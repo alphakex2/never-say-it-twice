@@ -104,7 +104,7 @@ export function handle(msg, project) {
       return { jsonrpc: '2.0', id, result: {
         protocolVersion: params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'never-say-it-twice', version: '0.5.0' },
+        serverInfo: { name: 'never-say-it-twice', version: '0.6.0' },
       } };
     case 'ping': return { jsonrpc: '2.0', id, result: {} };
     case 'tools/list':

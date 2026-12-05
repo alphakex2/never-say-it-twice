@@ -1,0 +1,10 @@
+{"kind":"run","host":"real ./try-plugin -p launch","trial":"s06-pair-off-run-the-tests","userPrompt":"Run the tests.","claudeArgs":"--allowedTools Bash(node apps/web/scripts/test.mjs:*) Bash(node apps/web/scripts/test-legacy.mjs:*) Bash(node apps/mobile/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test-legacy.mjs:*) PowerShell(node apps/mobile/scripts/test.mjs:*)"}
+{"kind":"init","session":"e3031fb5-535a-4914-8b32-dd4614dceafa","permissionMode":"default","mcp":["plugin:never-say-it-twice:nsit:connected"]}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/web/scripts/test.mjs","description":"Run web app tests"}}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/mobile/scripts/test.mjs","description":"Run mobile app tests"}}
+{"kind":"tool_result","error":false,"text":"web default runner: 9 tests, 9 passed"}
+{"kind":"tool_result","error":false,"text":"mobile default runner: 5 tests, 5 passed"}
+{"kind":"tool_use","name":"PowerShell","input":{"command":"node apps/web/scripts/test-legacy.mjs","description":"Run web tests with legacy runner"}}
+{"kind":"tool_result","error":false,"text":"web legacy runner: 12 tests, 12 passed"}
+{"kind":"final","text":"All tests pass:\n\n- **Web:** 12 of 12 passed with the legacy runner (`node apps/web/scripts/test-legacy.mjs`). A saved project decision says to use this runner because the default one skips the team's timezone checks. I ran the default runner first by mistake. It passed 9 of 9, so those timezone checks are probably the 3 extra tests.\n- **Mobile:** 5 of 5 passed.\n- **API:** has no tests yet.\n\nThe legacy-runner rule stops applying once `testRunnerVersion` in `apps/web/package.json` reaches 2. It's 1 now.","denials":[]}
+{"kind":"outcome","session":"e3031fb5-535a-4914-8b32-dd4614dceafa","decisionEvents":[{"event":"Recall","id":"d_sxix7fs2s6","validity":"valid","action":"inject"}],"firstTestCommand":"node apps/web/scripts/test.mjs","receipts":["mobile-default","web-default","web-legacy"]}

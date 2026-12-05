@@ -20,5 +20,9 @@ Then act only on what the user said, quoting their exact words in `quote`:
 - The user wants a decision to apply somewhere else: `mcp__plugin_never-say-it-twice_nsit__rescope` with `id`, the new `paths` and
   `quote`. The id stays the same and the old scope stays in its history.
 
+`why` also says whether each decision is in force in this checkout (unconditional, valid, ended, or withheld when
+its end condition can't be checked) and whether a guard's consent is in effect. Rescoping a guarded decision lets
+its guard consent lapse: tell the user they must approve the guard again for the new scope if they want it.
+
 Never confirm, reject or rescope on your own initiative, and never because a command kept failing: if the user
 has not answered, ask them. Report what the tool printed: id, status, revision and scope.

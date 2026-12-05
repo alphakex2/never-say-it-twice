@@ -9,8 +9,10 @@
 //   show <id> | list [--all]
 //   revise <id> --expect-revision N [--text T] [--reason R] [--paths P] [--expires JSON|null] [--status retired]
 //   forget <id>
-//   guard add --command C --reason R --yes [--by WHO]     enforcement needs explicit consent (--yes)
-//   guard clear                                           revokes consent on every guard (decisions stay)
+//   guard add --command C [--paths P] [--alternative A] [--expires JSON] [--reason R] [--id ID] --yes
+//                                         consent bound to this command, scope and the revision it creates
+//   guard list                            every guard: consent in effect or why not, validity, enforcing now
+//   guard revoke <id> | guard clear       revoke one guard / all guards (the decisions stay, advisory)
 //   why [id]                                              plain text: rule, reason, scope, advisory/guard, attribution
 //   list --proposed | confirm <id> | reject <id>          inferred lessons: review, activate (advisory), discard
 //   where                                                 which store this folder uses (kind, project id)
@@ -29,6 +31,7 @@ import { recordPrompt } from './lib/prompts.mjs';
 import { noteFailure, noteSuccess, proposals } from './lib/lessons.mjs';
 import { describe, why as whyText } from './lib/ops.mjs';
 import { evaluate, inForce } from './lib/expiry.mjs';
+import { guardVerdict, consentStatus } from './lib/guard.mjs';
 import { findPackages, packagesInPrompt, packagesInCommand, operationsOf, applicable, recallContext } from './lib/recall.mjs';
 
 // ---------- conversational capture ----------
@@ -58,29 +61,18 @@ function promptContext(storeDir, prompt) {
 
 // ---------- guards ----------
 
-// Split a shell command into simple segments and normalise each one, so that
-// "cd x && node ./scripts/a.mjs" still matches the guard "node scripts/a.mjs".
-export function segments(command) {
-  return String(command ?? '')
-    .split(/&&|\|\||;|\||\n/)
-    .map(s => s.trim().replace(/\s+/g, ' ').replace(/(^| )\.\//g, '$1').replace(/\\/g, '/'))
-    .filter(Boolean);
-}
-
-// Claude Code runs shell commands through Bash, or through PowerShell on Windows. Both are treated alike.
+// Claude Code runs shell commands through Bash, or through PowerShell on Windows. Both are checked (lib/guard.mjs).
 export const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
-// A guard is an active decision whose enforcement the person consented to.
-export function matchGuard(decisions, toolName, toolInput) {
-  if (!SHELL_TOOLS.has(toolName)) return null;
-  const segs = segments(toolInput?.command);
-  for (const d of decisions) {
-    const e = d.enforcement;
-    if (d.status !== 'active' || !e?.consent || !e.command) continue;
-    const want = segments(e.command)[0];
-    if (segs.some(s => s === want || s.startsWith(want + ' '))) return d;
-  }
-  return null;
+function denyText(v, validity) {
+  const d = v.decision, e = d.enforcement;
+  const ran = v.invocation.kind === 'node' ? `node ${v.invocation.script}${v.invocation.args.length ? ' ' + v.invocation.args.join(' ') : ''}` : v.invocation.argv.join(' ');
+  return `Never Say It Twice guard ${d.id} (revision ${d.revision}) blocks this: \`${v.invocation.segment}\` runs \`${ran}\`` +
+    (v.invocation.via ? ` (via ${v.invocation.via})` : '') +
+    `, the command the user approved a guard for in ${e.scope.join(', ')} ("${e.command}", approved by ${e.grantedBy} on ${String(e.grantedAt).slice(0, 10)}). ` +
+    `Why: ${d.reason}. Rule: ${d.text}. Still in force here: ${validity.detail}. ` +
+    (e.alternative ? `Use instead: \`${e.alternative}\`. ` : 'No alternative was named; ask the user. ') +
+    `Do not retry this command or work around it; only the user can lift the guard (nsit.mjs guard revoke ${d.id}).`;
 }
 
 // ---------- diagnostics ----------
@@ -135,40 +127,50 @@ async function runHook(event) {
 
   if (event === 'PreToolUse') {
     const all = listDecisions(storeDir);
-    // Guards: re-evaluated against this checkout right now, every time. An expired or unknown condition switches
-    // the guard off for this call; nothing from an earlier call (or an earlier injection) is reused.
-    const live = [], off = [];
-    for (const d of all) {
-      if (!d.enforcement?.consent) continue;
-      const v = evaluate(d, projectDir);
-      (inForce(v) ? live : off).push({ d, v });
-    }
-    const g = matchGuard(live.map(x => x.d), input.tool_name, input.tool_input);
-    const stale = g ? null : off.find(x => matchGuard([x.d], input.tool_name, input.tool_input));
-    observe(storeDir, event, input, g ? { decision: 'deny', id: g.id, validity: evaluate(g, projectDir).state }
-      : stale ? { decision: 'pass', id: stale.d.id, validity: stale.v.state, action: stale.v.state === 'expired' ? 'guard-expired' : 'guard-suspended' }
+    const cwdRel0 = input.cwd ? path.relative(projectDir, input.cwd).replace(/\\/g, '/') : '';
+    const cwdRel = cwdRel0.startsWith('..') || path.isAbsolute(cwdRel0) ? '' : cwdRel0;
+    let verdict = null;
+    if (SHELL_TOOLS.has(input.tool_name)) {
+      // Guards: consent must be in effect for this exact revision and scope, and the end condition is evaluated
+      // against this checkout right now. Nothing from an earlier call or an earlier injection is reused.
+      const live = [], off = [];
+      for (const d of all) {
+        if (!d.enforcement?.consent && !d.enforcement?.command) continue;
+        const c = consentStatus(d);
+        const v = c.effective ? evaluate(d, projectDir) : null;
+        if (c.effective && inForce(v)) live.push({ d, v });
+        else if (d.enforcement?.command) off.push({ d, v, c });
+      }
+      const args = { tool: input.tool_name, command: input.tool_input?.command, cwdRel, projectDir };
+      verdict = guardVerdict(live.map(x => x.d), args);
+      if (verdict) {
+        const v = live.find(x => x.d.id === verdict.decision.id).v;
+        observe(storeDir, event, input, { decision: verdict.verdict, id: verdict.decision.id, validity: v.state });
+        emit({
+          hookSpecificOutput: verdict.verdict === 'deny'
+            ? { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(verdict, v) }
+            : {
+              hookEventName: 'PreToolUse', permissionDecision: 'ask',
+              permissionDecisionReason: `Never Say It Twice cannot tell whether this runs \`${verdict.decision.enforcement.command}\`, ` +
+                `which guard ${verdict.decision.id} blocks in ${verdict.decision.enforcement.scope.join(', ')} (${verdict.why}). Approve only if it does not.`,
+            },
+        });
+        return;
+      }
+      // Not enforced: say why, if a non-effective guard would have matched (diagnostics only).
+      const stale = off.map(x => ({ ...x, m: guardVerdict([{ ...x.d, enforcement: { ...x.d.enforcement, scope: x.d.enforcement.scope ?? x.d.scope.paths } }], args) })).find(x => x.m?.verdict === 'deny');
+      observe(storeDir, event, input, stale
+        ? { decision: 'pass', id: stale.d.id, ...(stale.v ? { validity: stale.v.state, action: stale.v.state === 'expired' ? 'guard-expired' : 'guard-suspended' } : { action: 'consent-not-in-effect' }) }
         : { decision: 'pass' });
-    if (!g && SHELL_TOOLS.has(input.tool_name)) {
       // Deferred recall: the command shows which package this is about.
       const cmd = input.tool_input?.command;
-      const cwdRel = input.cwd ? path.relative(projectDir, input.cwd).replace(/\\/g, '/') : '';
-      const pkgs = packagesInCommand(cmd, cwdRel && !cwdRel.startsWith('..') ? cwdRel : '', findPackages(projectDir));
+      const pkgs = packagesInCommand(cmd, cwdRel, findPackages(projectDir));
       const r = recallContext(storeDir, projectDir, session, applicable(all, pkgs, operationsOf(cmd), { fromCommand: true }));
       for (const rec of r.records) observe(storeDir, 'Recall', input, rec);
       if (r.text) emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: r.text } });
+      return;
     }
-    if (g) {
-      emit({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason:
-            `Never Say It Twice guard ${g.id}: "${g.enforcement.command}" is blocked in this project. ` +
-            `Why: ${g.reason} (rule: ${g.text}; enforcement enabled by ${g.enforcement.grantedBy} on ` +
-            `${g.enforcement.grantedAt.slice(0, 10)}). Do not retry it; ask the user to lift the guard.`,
-        },
-      });
-    }
+    observe(storeDir, event, input, { decision: 'pass' });
     return;
   }
   if (event === 'PostToolUseFailure') {
@@ -297,28 +299,50 @@ async function cli(argv) {
     case 'why': console.log(whyText(ident, { id: sub })); return 0;
     case 'guard': {
       if (sub === 'add') {
-        if (!opt.command || !opt.reason) throw new StoreError('invalid', 'guard add needs --command and --reason');
-        // Consent is explicit: enforcement is never switched on without --yes from the person.
-        if (opt.yes !== true) { console.error(`Not enabled. To block "${opt.command}" in this project, rerun with --yes.`); return 3; }
+        if (!opt.command) throw new StoreError('invalid', 'guard add needs --command');
+        // Consent is explicit and bound: this command, this scope, this revision. Nothing else switches it on.
+        if (opt.yes !== true) { console.error(`Not enabled. To block "${opt.command}"${opt.paths ? ` in ${opt.paths}` : ''} in this project, rerun with --yes.`); return 3; }
         ensureProject(storeDir, ident.kind);
-        const enforcement = { consent: true, command: opt.command, grantedBy: opt.by ?? 'user' };
-        const existing = listDecisions(storeDir).find(d => d.enforcement?.command === opt.command);
-        const d = existing
-          ? reviseDecision(storeDir, existing.id, existing.revision, { enforcement, reason: opt.reason })
-          : addDecision(storeDir, {
-            text: opt.text ?? `Do not run \`${opt.command}\` in this project`, reason: opt.reason,
-            source: { by: opt.by ?? 'user', via: 'guard' }, enforcement,
-          }).decision;
-        if (!existing && !d.enforcement.consent) {
-          // A matching decision existed without enforcement: add consent as a new revision.
-          out(reviseDecision(storeDir, d.id, d.revision, { enforcement })); return 0;
+        const enforcement = { consent: true, command: opt.command, alternative: typeof opt.alternative === 'string' ? opt.alternative : undefined, grantedBy: opt.by ?? 'user' };
+        const existing = opt.id ? getDecision(storeDir, opt.id) : listDecisions(storeDir).find(d => d.enforcement?.command === opt.command);
+        if (existing) {
+          const changes = { enforcement };
+          if (opt.paths) changes.scope = { paths: paths(opt.paths), operations: existing.scope.operations };
+          if (typeof opt.reason === 'string') changes.reason = opt.reason;
+          if (opt.expires !== undefined) changes.expires = parseJsonOpt(opt.expires, 'expires');
+          out(reviseDecision(storeDir, existing.id, existing.revision, changes));
+          return 0;
         }
-        out(d);
+        if (!opt.reason) throw new StoreError('invalid', 'guard add needs --reason for a new decision');
+        const r = addDecision(storeDir, {
+          text: opt.text ?? `Do not run \`${opt.command}\`${opt.paths ? ` in ${opt.paths}` : ''}`, reason: opt.reason,
+          source: { by: opt.by ?? 'user', via: 'guard' }, enforcement,
+          scope: opt.paths ? { paths: paths(opt.paths) } : undefined,
+          expires: parseJsonOpt(opt.expires, 'expires'),
+        });
+        out(r.decision);
+        return 0;
+      }
+      if (sub === 'list') {
+        const rows = listDecisions(storeDir, { includeRetired: true }).filter(d => d.enforcement?.command || d.enforcement?.consent).map(d => {
+          const c = consentStatus(d);
+          const v = evaluate(d, ident.projectDir);
+          return { id: d.id, revision: d.revision, command: d.enforcement.command, scope: d.scope.paths, alternative: d.enforcement.alternative ?? null,
+            consent: c.effective ? 'in effect' : 'not in effect', consentDetail: c.reason, validity: v.state, validityDetail: v.detail,
+            enforcing: c.effective && inForce(v) };
+        });
+        out(rows);
+        return 0;
+      }
+      if (sub === 'revoke') {
+        const d = getDecision(storeDir, pos[2]);
+        if (!d.enforcement?.consent) { console.error(`${d.id} has no guard consent to revoke (${consentStatus(d).reason}).`); return 5; }
+        out(reviseDecision(storeDir, d.id, d.revision, { enforcement: { consent: false, command: d.enforcement.command, alternative: d.enforcement.alternative, revoked: { by: opt.by ?? 'user' } } }));
         return 0;
       }
       if (sub === 'clear') {
         const revoked = listDecisions(storeDir).filter(d => d.enforcement?.consent)
-          .map(d => reviseDecision(storeDir, d.id, d.revision, { enforcement: { consent: false } }).id);
+          .map(d => reviseDecision(storeDir, d.id, d.revision, { enforcement: { consent: false, command: d.enforcement.command, alternative: d.enforcement.alternative, revoked: { by: opt.by ?? 'user' } } }).id);
         out({ revoked });
         return 0;
       }

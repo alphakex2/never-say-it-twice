@@ -1,10 +1,11 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Status: Step 05.** It has durable, project-scoped
+A Claude Code plugin that gives Claude a project memory. **Status: Step 06.** It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
 recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
 and task it is about; it drops a decision whose end condition is met in the current checkout; and it lets you see
-who decided what, change its scope, and forget it. Guards are opt-in.
+who decided what, change its scope, and forget it. Guards are opt-in: you approve one for an exact command,
+scope and decision revision, and can inspect and revoke it.
 
 ## What it has now
 
@@ -19,7 +20,7 @@ who decided what, change its scope, and forget it. Guards are opt-in.
 | `never-say-it-twice:recall` | `skills/recall/` | Looks a decision up by id, or lists them all |
 | `/never-say-it-twice:forget` | `skills/forget/` | Deletes a decision, its revisions and the diagnostics lines naming it. Only you can run it. |
 | Lessons | PostToolUseFailure, PostToolUse | A shell command fails, then a different command for the same task succeeds: one **proposed**, inferred lesson, scoped to where it ran. Never active until you confirm it; never a guard. |
-| Guard | PreToolUse | Blocks a shell command (Bash or PowerShell) only for a decision whose enforcement you consented to (`--yes`) |
+| Guard | PreToolUse, `lib/guard.mjs` | Blocks a shell command (Bash or PowerShell) only while your consent is in effect for that exact command, scope and revision, and the decision's end condition holds in this checkout |
 
 ## How it decides what to keep
 
@@ -61,10 +62,53 @@ cached, so linked worktrees share one decision but each judges it against its ow
 
 | Marker | State | Advisory recall | Guard |
 |---|---|---|---|
+| no end condition | unconditional | told | enforced |
 | number, condition false (e.g. 1) | valid | told | enforced |
 | number, condition true (e.g. 2, 3) | expired | not told as guidance; an "no longer applies" notice names the id | off |
 | file missing, malformed JSON, field missing, or not a finite number (`"2"`, `null`, `true`, object) | unknown | withheld, with the reason; Claude is told not to rely on it | suspended |
-| `date` expiry | deferred (not evaluated yet) | told | enforced |
+| a stored `date` condition, or a kind this version doesn't recognise | unknown (cannot be evaluated) | withheld, with the reason | suspended |
+
+A rule whose end condition can't be evaluated is never treated as unconditional. Date and branch-merge evaluation
+are not implemented yet; new `date` conditions can still be stored, but stay "unknown" until they are.
+
+## Guards (opt-in)
+
+Nothing is ever blocked unless you approve it at your own terminal:
+
+```bash
+node scripts/nsit.mjs guard add --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**'   --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks'   [--expires '{"kind":"json-number",...}'] [--id d_existing] --yes
+node scripts/nsit.mjs guard list            # consent in effect or why not, validity here, enforcing now
+node scripts/nsit.mjs guard revoke <id>     # the decision stays, advisory
+node scripts/nsit.mjs guard clear           # revoke every guard
+```
+
+- **Bound consent.** Consent records the command, the scope and the decision revision it was given for
+  (`enforcement.boundRevision`, `enforcement.scope`). Any later revision (reason, scope, text, expiry) lets it
+  lapse, visibly (`enforcement.lapsed`); a different command or scope needs `guard add ... --yes` again. A record
+  edited by hand to claim consent for another revision or scope is not trusted.
+- **Never from Claude.** No skill or MCP tool grants consent. Failures, repeated failures and confirmed lessons stay
+  advisory.
+- **Checked right before deciding.** Each PreToolUse call re-reads the decision, its consent and its end
+  condition in the current checkout. Expired → allowed; unknown → suspended (allowed). No verdict is cached.
+- **A denial** names the decision and revision, what the command resolved to, the approved command and scope,
+  the reason, the evidence that it is still in force, and the allowed alternative.
+
+### Supported command forms (Bash and PowerShell)
+
+| Form | Example | Result for a guard on `node apps/web/scripts/test.mjs` in `apps/web/**` |
+|---|---|---|
+| Direct, extra args | `node apps/web/scripts/test.mjs --reporter dot`, `& node apps\web\scripts	est.mjs` | deny |
+| Change folder, then run | `cd apps/web && node scripts/test.mjs`, `Set-Location apps\web; node .\scripts	est.mjs`, shell cwd `apps/web` | deny |
+| Env prefix | `CI=1 node ...`, `env CI=1 node ...` | deny |
+| Package script | `npm test --prefix apps/web`, `npm test -w web`, `npm run test` in apps/web; pnpm `-C`/`--filter`, yarn `--cwd`/`workspace` | deny (the script in package.json is read) |
+| Nested shell | `bash -c "..."`, `sh -c "..."`, `pwsh -Command "..."` | inner command checked |
+| Same command elsewhere | `cd apps/mobile && node scripts/test.mjs`, `npm test -w mobile` | allowed |
+| The alternative | `node apps/web/scripts/test-legacy.mjs`, `npm run test:legacy -w web` | allowed |
+| Only mentions it | `echo "node apps/web/scripts/test.mjs"`, `git commit -m "..."`, `Write-Output '...'`, `cat apps/web/scripts/test.mjs` | allowed |
+| Opaque, mentioning the script | `eval "..."`, `$(...)`, backticks, `Invoke-Expression`/`iex`, `cmd /c`, `Start-Process`, `xargs`, `node -e`, a variable as the program, `cd $HOME && ...` | `ask`: Claude Code's normal approval (in `-p` mode, a denial) |
+| Opaque, not mentioning it | e.g. `cmd /c npm test` in apps/web | allowed: the guard can't see it (known gap) |
+
+Commands that don't involve a guard get no decision from the plugin, so Claude Code's own permission rules apply.
 
 ## What it writes, and where
 
