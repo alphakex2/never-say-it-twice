@@ -2,20 +2,20 @@
 name: remember
 description: Save a decision the user states explicitly, with the reason behind it, so later sessions in this project can recall it.
 disable-model-invocation: true
-allowed-tools: Bash(node:*)
+allowed-tools: mcp__plugin_never-say-it-twice_nsit__save
 ---
 
 # Remember a decision
 
 The user's words: $ARGUMENTS
 
-Split them into the rule (`--text`) and the reason (`--reason`, usually after "because"). If there is no reason,
-ask for one instead of saving. Keep the user's wording. Save it with one Bash call, each value in single quotes so
-the shell expands nothing inside it (if a value contains a single quote, write it as ’ instead):
+Split them into the rule and the reason (usually after "because"). If there is no reason, ask for one instead of
+saving. Call `mcp__plugin_never-say-it-twice_nsit__save` with structured arguments, never through a shell command:
 
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/nsit.mjs" remember --text '<rule>' --reason '<reason>' --by user --via skill:remember
-```
+- `text`: the rule, in the user's wording.
+- `reason`: the reason, in the user's wording. Keep apostrophes, double quotes and other punctuation as typed.
+- `quote`: the user's words above, exactly as typed (the tool checks them against what they sent).
+- `paths`: only if the user named where the rule applies, e.g. `["apps/web/**"]`.
+- `origin`: `"explicit"`.
 
-Add `--paths 'src/legacy/**'` only if the user named where the rule applies. Do not use heredocs, pipes or temp
-files. Report the printed `id`, `revision` and whether it was a `duplicate` of an existing decision.
+Report the printed `id`, `revision`, scope, and whether it was a `duplicate` of an existing decision.

@@ -11,7 +11,8 @@
 //   forget <id>
 //   guard add --command C --reason R --yes [--by WHO]     enforcement needs explicit consent (--yes)
 //   guard clear                                           revokes consent on every guard (decisions stay)
-//   why                                                   plain-text list of active decisions and guards
+//   why [id]                                              plain text: rule, reason, scope, advisory/guard, attribution
+//   list --proposed | confirm <id> | reject <id>          inferred lessons: review, activate (advisory), discard
 //   where                                                 which store this folder uses (kind, project id)
 //
 // Exit codes: 0 ok, 2 usage/invalid, 3 consent missing, 4 revision conflict, 5 not found/forgotten, 6 store busy.
@@ -22,7 +23,36 @@ import { pathToFileURL } from 'node:url';
 import { resolveStore } from './lib/identity.mjs';
 import {
   StoreError, ensureProject, addDecision, getDecision, listDecisions, reviseDecision, forgetDecision, sweepTemp,
+  confirmDecision, rejectDecision,
 } from './lib/store.mjs';
+import { recordPrompt } from './lib/prompts.mjs';
+import { noteFailure, noteSuccess, proposals } from './lib/lessons.mjs';
+import { describe, why as whyText } from './lib/ops.mjs';
+
+// ---------- conversational capture ----------
+
+// A cheap first pass over the user's message: does it look like a lasting correction or convention? If so,
+// Claude is reminded that it can save it. Claude still judges: a one-off request or a quotation is not saved.
+const DIRECTIVE = /\b(use|don'?t|do not|never|always|prefer|avoid|instead|stop|must|should)\b/i;
+const LASTING = /\b(because|since|so that|from now on|going forward|in this (repo|project)|every time|whenever)\b/i;
+export const looksLikeRule = prompt => typeof prompt === 'string' && prompt.length < 2000 && DIRECTIVE.test(prompt) && LASTING.test(prompt);
+
+function promptContext(storeDir, prompt) {
+  const notes = [];
+  if (looksLikeRule(prompt)) {
+    notes.push('Never Say It Twice: if this message sets a lasting rule for this project (a correction or convention ' +
+      'with a reason), save it with the never-say-it-twice:learn skill. Do not save one-off requests for this task only, ' +
+      'or words the user is quoting, reporting or asking about.');
+  }
+  const pending = proposals(storeDir);
+  if (pending.length) {
+    notes.push('Never Say It Twice: proposed lesson(s) awaiting the user\'s answer (inferred, NOT active):\n' +
+      pending.map(describe).join('\n') +
+      '\nIf this message answers one, use the never-say-it-twice:review skill to confirm or reject it with the user\'s exact words. ' +
+      'Never confirm a lesson the user has not agreed to.');
+  }
+  return notes.join('\n\n');
+}
 
 // ---------- guards ----------
 
@@ -35,9 +65,12 @@ export function segments(command) {
     .filter(Boolean);
 }
 
+// Claude Code runs shell commands through Bash, or through PowerShell on Windows. Both are treated alike.
+export const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+
 // A guard is an active decision whose enforcement the person consented to.
 export function matchGuard(decisions, toolName, toolInput) {
-  if (toolName !== 'Bash') return null;
+  if (!SHELL_TOOLS.has(toolName)) return null;
   const segs = segments(toolInput?.command);
   for (const d of decisions) {
     const e = d.enforcement;
@@ -111,20 +144,52 @@ async function runHook(event) {
     }
     return;
   }
-  if (event === 'PostToolUse') { observe(storeDir, event, input, { outcome: 'success' }); return; }
-  if (event === 'PostToolUseFailure') { observe(storeDir, event, input, { outcome: 'failure' }); return; }
+  const session = String(input.session_id ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8);
+  if (event === 'PostToolUseFailure') {
+    observe(storeDir, event, input, { outcome: 'failure' });
+    if (SHELL_TOOLS.has(input.tool_name) && !input.is_interrupt) noteFailure(storeDir, session, input.tool_input?.command);
+    return;
+  }
+  if (event === 'PostToolUse') {
+    if (!SHELL_TOOLS.has(input.tool_name)) { observe(storeDir, event, input, { outcome: 'success' }); return; }
+    const r = noteSuccess(storeDir, {
+      session, command: input.tool_input?.command, projectDir: hookStore(input).projectDir, cwd: input.cwd,
+    });
+    observe(storeDir, event, input, { outcome: 'success', ...(r ? { proposal: r.decision.id } : {}) });
+    if (r) {
+      emit({
+        hookSpecificOutput: {
+          hookEventName: 'PostToolUse',
+          additionalContext:
+            `Never Say It Twice drafted a lesson from the failure and recovery just now. It is inferred and NOT active:\n` +
+            `${describe(r.decision)}\n` +
+            `When you report back, tell the user about it in one or two sentences, label it as inferred, and ask whether ` +
+            `to keep it for ${r.decision.scope.paths.join(', ')}. Do not confirm or reject it yourself: wait for their answer.`,
+        },
+      });
+    }
+    return;
+  }
 
   observe(storeDir, event, input);
+  if (event === 'UserPromptSubmit') {
+    if (typeof input.prompt === 'string') { ensureProject(storeDir, kind); recordPrompt(storeDir, input.prompt, session); }
+    const ctx = promptContext(storeDir, input.prompt);
+    if (ctx) emit({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } });
+    return;
+  }
   if (event === 'SessionStart') {
     sweepTemp(storeDir);
     const active = listDecisions(storeDir);
     const guards = active.filter(d => d.enforcement?.consent).length;
+    const pending = proposals(storeDir).length;
     if (active.length) ensureProject(storeDir, kind);
     emit({
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
         additionalContext:
-          `Never Say It Twice is active in this project: ${active.length} remembered decision(s), ${guards} guard(s). ` +
+          `Never Say It Twice is active in this project: ${active.length} remembered decision(s), ${guards} guard(s)` +
+          (pending ? `, ${pending} proposed lesson(s) awaiting the user` : '') + '. ' +
           `Use the never-say-it-twice:recall skill to look a decision up, and never-say-it-twice:why to see guards.`,
       },
     });
@@ -179,7 +244,7 @@ async function cli(argv) {
       return 0;
     }
     case 'show': out(getDecision(storeDir, sub)); return 0;
-    case 'list': out(listDecisions(storeDir, { includeRetired: !!opt.all })); return 0;
+    case 'list': out(listDecisions(storeDir, opt.proposed ? { statuses: ['proposed'] } : { statuses: opt.all ? ['active', 'proposed', 'retired'] : ['active'] })); return 0;
     case 'revise': {
       const exp = Number(opt['expect-revision']);
       if (!Number.isInteger(exp)) throw new StoreError('invalid', 'revise needs --expect-revision N');
@@ -194,15 +259,9 @@ async function cli(argv) {
       return 0;
     }
     case 'forget': out(forgetDecision(storeDir, sub)); return 0;
-    case 'why': {
-      const all = listDecisions(storeDir);
-      if (!all.length) { console.log('No remembered decisions or guards in this project.'); return 0; }
-      for (const d of all) {
-        const g = d.enforcement?.consent ? `\n  GUARD: blocks "${d.enforcement.command}" (enabled by ${d.enforcement.grantedBy} on ${d.enforcement.grantedAt.slice(0, 10)})` : '';
-        console.log(`${d.id} (rev ${d.revision}): ${d.text}\n  why: ${d.reason}\n  from: ${d.source.by} via ${d.source.via}, ${d.createdAt.slice(0, 10)}${g}`);
-      }
-      return 0;
-    }
+    case 'confirm': out(confirmDecision(storeDir, sub, { by: 'user' })); return 0;
+    case 'reject': out(rejectDecision(storeDir, sub)); return 0;
+    case 'why': console.log(whyText(ident, { id: sub })); return 0;
     case 'guard': {
       if (sub === 'add') {
         if (!opt.command || !opt.reason) throw new StoreError('invalid', 'guard add needs --command and --reason');
@@ -234,7 +293,7 @@ async function cli(argv) {
     }
     default: break;
   }
-  console.error('usage: nsit.mjs hook <Event> | remember | show <id> | list | revise | forget <id> | guard add|clear | why | where');
+  console.error('usage: nsit.mjs hook <Event> | remember | show <id> | list [--proposed|--all] | revise | forget <id> | confirm <id> | reject <id> | guard add|clear | why [id] | where');
   return 2;
 }
 

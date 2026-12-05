@@ -3,24 +3,31 @@
 Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
 plugin docs are `solution/README.md`.
 
-## Where things stand (after Step 03)
+## Where things stand (after Step 04)
 
-- **Plugin:** `solution/`. One Node entry point, `scripts/nsit.mjs`, with modules in `scripts/lib/`
-  (`identity`, `store`, `redact`). Skills: `remember` (user-invoked only), `recall`, `why`.
+- **Plugin:** `solution/`. Hooks go through `scripts/nsit.mjs`; an MCP server `scripts/mcp.mjs` (`.mcp.json`, server
+  `nsit`) gives skills structured tools. Modules in `scripts/lib/`: `identity`, `store`, `redact`, `prompts`
+  (quote verification by salted sentence hashes), `lessons` (failure then recovery to a proposal), `ops`.
+- **Skills:** `learn` (Claude-invoked capture), `remember` and `forget` (user-only), `review` (confirm, reject,
+  rescope), `why`, `recall`. None uses `Bash(node:*)` any more.
 - **Storage:** one JSON file per decision, in `<repo>/.git/never-say-it-twice/` (non-git folders:
-  `<folder>/.claude/never-say-it-twice/`). See `solution/README.md` for the record shape and why this design.
+  `<folder>/.claude/never-say-it-twice/`). Statuses `active | proposed | retired`; `enforcement.mode` is
+  `advisory | guard`.
 - **Guards:** a decision with `enforcement.consent: true`, set only by `guard add … --yes`. PreToolUse denies a
-  matching Bash command.
-- **Tests:** `node --test "solution/tests/*.test.mjs"`, 15 tests.
-- **Test target:** a fixture git repo outside this repo, written as `<target>`, with a receipt script
-  (`node scripts/make-receipt.mjs`). A second, unrelated repo with the same folder name is used for negative
-  tests.
+  matching Bash **or PowerShell** command (PowerShell was missed until Step 04).
+- **Tests:** `node --test "solution/tests/*.test.mjs"`, 24 tests.
+- **Test targets:** a fixture template monorepo outside this repo, written as `<trials>/_template`, with
+  `apps/web` (`testRunnerVersion: 1` in `apps/web/package.json`, the Step 05 expiry marker), `apps/api`, and
+  `apps/web/scripts/test.mjs`. Its default runner exits 1; `--runner legacy` passes. Each trial copies it fresh.
 
 ## How to test for real
 
 - `./try-plugin <target> -p "<one utterance>" --output-format stream-json --verbose`: a fresh launch each time.
-- In `-p` mode, a skill Claude calls on its own needs `--allowedTools "Skill(never-say-it-twice:recall)"`
-  (interactive mode asks instead).
+- In `-p` mode, allow exactly what the run needs (table in `solution/README.md`), e.g.
+  `--allowedTools "Skill(never-say-it-twice:learn)" "mcp__plugin_never-say-it-twice_nsit__save"`. On Windows,
+  Claude usually runs commands with **PowerShell**, so allow `PowerShell(cmd:*)` as well as `Bash(cmd:*)`.
+- Multi-turn: read `session_id` from the `init` line of the stream-json output and pass `--resume <id>`. The
+  output also contains `try-plugin`'s banner lines, so parse only lines starting with `{`.
 - Check results from outside the session (`nsit.mjs show <id> --project <target>`), not from Claude's answer.
 
 ## Lessons from real runs
@@ -28,13 +35,22 @@ plugin docs are `solution/README.md`.
 - Claude Code's safety check blocks heredocs containing `{"`. Skills pass values as single-quoted flags.
 - Without the skill permission, Claude fell back to reading the store file directly. The data was right, but
   it didn't go through the plugin.
+- Step 04 runs (all fresh `./try-plugin -p` launches): correction captured once, with verified user attribution,
+  scope `apps/web/**`, advisory; repeated in a new session it returned the same id (duplicate); a one-off request
+  and a quotation saved nothing; failure then recovery proposed one inferred lesson; "yes" confirmed it (same id,
+  rev 2, advisory), and in a separate trial "no" deleted it, and a rerun proposed nothing and denied nothing; why,
+  rescope (same id) and `/forget` worked through the plugin. Free text with an apostrophe and double quotes reached
+  the store intact through the MCP tool. No run read the store files directly.
 
 ## Agreed decisions
 
 - Never edit the target's `CLAUDE.md`. Recall goes through scoped hook context.
 - A guard needs explicit consent for the specific command and scope.
-- Expiry is stored now (`date`, `json-number`) and evaluated in Step 05. Branch-merge detection is a possible
-  extension.
+- Expiry is stored now (`date`, `json-number`) and evaluated in Step 05. The demo marker is the numeric
+  `testRunnerVersion` in `apps/web/package.json` (1 now, 2 ends the legacy-runner rule). Branch-merge detection is a
+  possible extension.
+- Every write from a session quotes the user's words, checked against hashes of what they sent. Confirming or
+  rejecting a lesson needs words sent after it was proposed. Lessons are never guards.
 - Root README: at hand-in, replace it with a submission README linking `solution/README.md` and the original
   brief.
 
@@ -42,8 +58,12 @@ plugin docs are `solution/README.md`.
 
 - Marketplace owner is still `"Your name"` (the user will supply it).
 - macOS unverified; minimum Node version not set; no license chosen.
-- The interactive terminal path hasn't been watched yet.
+- The interactive terminal path hasn't been watched yet (the permission prompts for `save` / `confirm` there).
+- Active decisions aren't yet injected into context by scope (SessionStart gives counts only). Recall by scope,
+  and expiry, are next.
+- Lesson pairing is a heuristic: same program, a shared meaningful word, a different command, within 10 minutes in
+  one session. An unrelated success in between doesn't break the pair.
 
-## Next: Step 04
+## Next: Step 05
 
-Conversational capture.
+Expiry evaluation (date and `json-number` on `apps/web/package.json#/testRunnerVersion`).

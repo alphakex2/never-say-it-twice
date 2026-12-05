@@ -1,18 +1,39 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Status: Step 03.** It has durable, project-scoped
-decision storage, recall in a fresh session, and opt-in guards. Conversational capture is Step 04, and expiry
-evaluation is Step 05.
+A Claude Code plugin that gives Claude a project memory. **Status: Step 04.** It has durable, project-scoped
+decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
+recovery (active only once you confirm them); and it lets you see who decided what, change its scope, and forget it.
+Guards are opt-in. Expiry evaluation is Step 05.
 
 ## What it has now
 
 | Part | Where | What it does |
 |---|---|---|
 | Hooks | `hooks/hooks.json` (found automatically; not listed in `plugin.json`, so each hook is registered once) | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure all call `scripts/nsit.mjs` |
-| `/never-say-it-twice:remember` | `skills/remember/` | Saves a decision you state, with its reason. Only you can run it; Claude can't call it on its own. |
+| MCP server `nsit` | `.mcp.json`, `scripts/mcp.mjs` | Tools `save`, `list`, `show`, `why`, `rescope`, `confirm`, `reject`, `forget`. Skills pass your words as JSON fields, never through a shell command line. Claude Code asks before each tool as usual. |
+| `never-say-it-twice:learn` | `skills/learn/` | Claude saves a rule you state in ordinary conversation ("for web tests, use X because Y"). Not one-off requests, not words you quote. |
+| `/never-say-it-twice:remember` | `skills/remember/` | Saves a decision you state, with its reason. Only you can run it. |
+| `never-say-it-twice:review` | `skills/review/` | Shows decisions and proposed lessons; confirms or rejects a lesson after you answer; changes a decision's scope when you ask (same id). |
+| `never-say-it-twice:why` | `skills/why/` | Each rule with its reason, scope, advisory or guard, and who it came from (your words, or inferred and whether you confirmed it) |
 | `never-say-it-twice:recall` | `skills/recall/` | Looks a decision up by id, or lists them all |
-| `never-say-it-twice:why` | `skills/why/` | Lists active decisions and guards, each with its reason |
-| Guard | PreToolUse | Blocks a Bash command only for a decision whose enforcement you consented to (`--yes`) |
+| `/never-say-it-twice:forget` | `skills/forget/` | Deletes a decision, its revisions and the diagnostics lines naming it. Only you can run it. |
+| Lessons | PostToolUseFailure, PostToolUse | A shell command fails, then a different command for the same task succeeds: one **proposed**, inferred lesson, scoped to where it ran. Never active until you confirm it; never a guard. |
+| Guard | PreToolUse | Blocks a shell command (Bash or PowerShell) only for a decision whose enforcement you consented to (`--yes`) |
+
+## How it decides what to keep
+
+- **Your words, checked.** On every message, UserPromptSubmit stores salted hashes of its sentences (no text) in
+  `prompts.json`. Every write from a session must quote the words of yours that asked for it, and the plugin
+  checks the quote against those hashes. So a decision marked `by: user` holds words you actually typed, and
+  Claude can't confirm, reject, rescope or forget anything you didn't ask for. Confirming or rejecting a lesson
+  needs words you sent *after* it was proposed.
+- **A nudge, not a trigger.** When a message looks like a lasting correction (a directive plus "because", "from now
+  on", ...), Claude is reminded it can save it. Claude still judges: one-off requests and quotations are not saved.
+- **One rule, once.** Saying the same rule again returns the existing decision (same words, or the same quoted
+  sentence, or nearly the same content words for the same scope with the same negations: "use X" and "don't use
+  X" are never merged).
+- **Advisory by default.** `enforcement.mode` is `advisory` unless you ran `guard add ... --yes`. Inferred
+  lessons and repeated failures can never turn on a guard.
 
 ## What it writes, and where
 
@@ -31,9 +52,14 @@ Inside the store:
 - `decisions/<id>.json`: one decision, its current fields and its earlier revisions.
 - `decisions/<id>.forgotten`: left after `forget`, with the id and time only.
 - `project.json`: a random project id, the kind and the creation time. No paths.
-- `events.jsonl`: diagnostics, with only `ts, event, session (8 chars), tool, source, decision, id, outcome`.
-  It never stores prompt text, commands (not even the first word), output or paths. It is cut to half once
-  it passes 256 KB.
+- `events.jsonl`: diagnostics, with only `ts, event, session (8 chars), tool, source, decision, id, outcome,
+  proposal`. It never stores prompt text, commands (not even the first word), output or paths. It is cut to
+  half once it passes 256 KB. `forget` removes every line naming the forgotten id.
+- `prompts.json`: a random salt and, per recent message, salted SHA-256 hashes of its sentences. No text. Newest
+  50 messages, at most 12 hours old.
+- `pending-failure.json`: the last failed shell command per session (secrets redacted), kept 10 minutes at most,
+  removed once paired with a recovery or expired.
+- `rejected.json`: hashes of command pairs you rejected as lessons, so they aren't proposed again. No text.
 - `locks/`: short-lived write locks.
 
 The plugin never edits the project's `CLAUDE.md` and makes no network calls. Secrets (API keys, tokens,
@@ -46,16 +72,22 @@ anything is written.
 {
   "schema": 1, "id": "d_zgjwgmom7m", "revision": 1, "status": "active",
   "text": "the rule", "reason": "why",
-  "source": { "by": "user", "via": "skill:remember" },
-  "scope": { "paths": ["**"] },
+  "source": { "by": "user", "via": "conversation", "quote": "your sentence", "verified": true, "quoteKey": "…" },
+  "scope": { "paths": ["apps/web/**"] },
   "expires": null,
-  "enforcement": { "consent": false },
+  "enforcement": { "consent": false, "mode": "advisory" },
   "createdAt": "…", "updatedAt": "…",
   "history": []
 }
 ```
 
-- **`id`**: stays the same across revisions.
+- **`id`**: stays the same across revisions (rescoping included).
+- **`status`**: `active`, `proposed` (an inferred lesson waiting for you; never used), or `retired`.
+- **`source`**: who it came from. From you: `by: user`, `via` `conversation` or `skill:remember`, your `quote`
+  and `verified: true`. Inferred: `by: claude`, `via: inferred:failure-recovery`, `inferred: true`, plus
+  `confirmedBy`, `confirmedAt` and `confirmQuote` once you confirm it.
+- **`evidence`** (inferred lessons only): the failed and the succeeding command (secrets redacted), first and last
+  seen, and a count. No output.
 - **Revising**: each revision pushes the previous fields onto `history` and needs `--expect-revision N`, so two
   sessions can't overwrite each other.
 - **Duplicates**: the same rule (ignoring case and spacing) for the same scope returns the existing decision.
@@ -86,7 +118,8 @@ the handful of writes a session makes.
 
 ```bash
 node scripts/nsit.mjs remember --text 'rule' --reason 'why' [--paths 'src/**'] [--expires '{"kind":"date","on":"2027-01-31"}']
-node scripts/nsit.mjs show <id> | list [--all] | why | where
+node scripts/nsit.mjs show <id> | list [--proposed | --all] | why [id] | where
+node scripts/nsit.mjs confirm <id> | reject <id>
 node scripts/nsit.mjs revise <id> --expect-revision N [--text …] [--reason …] [--status retired]
 node scripts/nsit.mjs forget <id>
 node scripts/nsit.mjs guard add --command 'node scripts/x.mjs' --reason 'why' --yes
@@ -110,3 +143,18 @@ node scripts/nsit.mjs guard clear
 ```bash
 node --test "solution/tests/*.test.mjs"
 ```
+
+## Permissions in headless runs (`-p`)
+
+Interactive Claude Code asks before each tool. In `-p` mode nothing can be asked, so allow exactly what a run needs:
+
+| Run | `--allowedTools` |
+|---|---|
+| Learn from a correction | `Skill(never-say-it-twice:learn)` `mcp__plugin_never-say-it-twice_nsit__save` |
+| Confirm / reject a proposed lesson | `Skill(never-say-it-twice:review)` and `mcp__plugin_never-say-it-twice_nsit__confirm` or `__reject` |
+| Change a scope | `Skill(never-say-it-twice:review)` `mcp__plugin_never-say-it-twice_nsit__rescope` |
+| Ask why | `Skill(never-say-it-twice:why)` |
+| `/never-say-it-twice:remember …`, `/never-say-it-twice:forget …` | none: you invoked the skill, and its `allowed-tools` covers its one write |
+
+Read-only tools (`list`, `show`, `why`) are pre-allowed inside the skills that use them. Write tools in
+Claude-invoked skills are not, so Claude Code asks you first.

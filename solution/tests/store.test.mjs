@@ -55,7 +55,7 @@ test('record has stable id, revision, scope, reason, source, timestamps, consent
   assert.equal(d.revision, 1);
   assert.deepEqual(d.scope, { paths: ['src/legacy/**'] });
   assert.deepEqual(d.source, { by: 'user', via: 'cli' });
-  assert.deepEqual(d.enforcement, { consent: false });
+  assert.deepEqual(d.enforcement, { consent: false, mode: 'advisory' });
   assert.deepEqual(d.expires, expires);
   assert.ok(Date.parse(d.createdAt) && d.createdAt === d.updatedAt);
 

@@ -1,0 +1,108 @@
+// What a session can do with the store, with structured input (used by the MCP server, mcp.mjs).
+//
+// Every write made from inside a Claude session names the user's words that asked for it (`quote`), and the
+// quote must match a prompt the user really sent (prompts.mjs). So a decision marked "by user" carries words the
+// user typed, and Claude cannot confirm, reject, rescope or forget anything on its own initiative.
+// The command line (nsit.mjs) is the person at their own terminal, so it needs no quote.
+import { resolveStore } from './identity.mjs';
+import {
+  StoreError, ensureProject, addDecision, getDecision, listDecisions, reviseDecision, forgetDecision,
+  confirmDecision, rejectDecision,
+} from './store.mjs';
+import { verifyQuote } from './prompts.mjs';
+
+export const store = project => resolveStore(project ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
+
+function needQuote(storeDir, quote, opts) {
+  if (typeof quote !== 'string' || !quote.trim()) {
+    throw new StoreError('unverified', 'quote is required: copy the user\'s sentence that asked for this, exactly as they typed it');
+  }
+  const v = verifyQuote(storeDir, quote, opts);
+  if (!v) {
+    throw new StoreError('unverified', opts?.after
+      ? 'quote does not match anything the user said since this was proposed. Ask the user, then quote their reply exactly.'
+      : 'quote does not match a message the user sent. Copy one or more whole sentences from their message exactly; do not paraphrase.');
+  }
+  return v;
+}
+
+const asPaths = p => (Array.isArray(p) ? p : typeof p === 'string' ? p.split(',') : []).map(s => String(s).trim()).filter(Boolean);
+
+// A decision the user stated: from /remember (origin "explicit") or from ordinary conversation ("conversation").
+export function save(ident, { text, reason, quote, paths, origin = 'conversation', expires } = {}) {
+  const { storeDir, kind } = ident;
+  const v = needQuote(storeDir, quote);
+  ensureProject(storeDir, kind);
+  const ps = asPaths(paths);
+  const r = addDecision(storeDir, {
+    text, reason, expires,
+    source: { by: 'user', via: origin === 'explicit' ? 'skill:remember' : 'conversation', quote, verified: true, quoteKey: v.key },
+    scope: ps.length ? { paths: ps } : undefined,
+  });
+  return { duplicate: r.duplicate, decision: r.decision };
+}
+
+export function rescope(ident, { id, paths, quote }) {
+  const { storeDir } = ident;
+  needQuote(storeDir, quote);
+  const ps = asPaths(paths);
+  if (!ps.length) throw new StoreError('invalid', 'paths is required, e.g. ["apps/web/**"]');
+  const cur = getDecision(storeDir, id);
+  return reviseDecision(storeDir, id, cur.revision, { scope: { paths: ps } });
+}
+
+export function confirm(ident, { id, quote }) {
+  const { storeDir } = ident;
+  const cur = getDecision(storeDir, id);
+  needQuote(storeDir, quote, { after: cur.createdAt });
+  return confirmDecision(storeDir, id, { by: 'user', quote });
+}
+
+export function reject(ident, { id, quote }) {
+  const { storeDir } = ident;
+  const cur = getDecision(storeDir, id);
+  needQuote(storeDir, quote, { after: cur.createdAt });
+  return rejectDecision(storeDir, id);
+}
+
+export function forget(ident, { id, quote }) {
+  const { storeDir } = ident;
+  needQuote(storeDir, quote);
+  return forgetDecision(storeDir, id);
+}
+
+export function list(ident, { status = 'active' } = {}) {
+  const statuses = status === 'all' ? ['active', 'proposed', 'retired'] : [status];
+  return listDecisions(ident.storeDir, { statuses });
+}
+
+export const show = (ident, { id }) => getDecision(ident.storeDir, id);
+
+// Plain language: what it says, where it applies, whether it is advisory or a guard, and who it came from.
+export function describe(d) {
+  const s = d.source ?? {};
+  const mode = d.enforcement?.consent ? `GUARD: blocks "${d.enforcement.command}" (enabled by ${d.enforcement.grantedBy} on ${d.enforcement.grantedAt.slice(0, 10)})` : 'advisory (Claude is told; nothing is blocked)';
+  let from;
+  if (s.inferred) {
+    from = `inferred by Claude via ${s.via}` + (s.confirmedBy ? `; confirmed by ${s.confirmedBy} on ${String(s.confirmedAt).slice(0, 10)}` + (s.confirmQuote ? ` ("${s.confirmQuote}")` : '') : '; NOT confirmed');
+  } else {
+    from = `${s.by} via ${s.via}` + (s.quote ? `, in their words: "${s.quote}"${s.verified ? ' (matches a message they sent)' : ''}` : '');
+  }
+  const ev = d.evidence ? `\n  evidence: \`${d.evidence.failed}\` failed, then \`${d.evidence.succeeded}\` succeeded (seen ${d.evidence.count}x, last ${d.evidence.lastSeen.slice(0, 10)})` : '';
+  return `${d.id} [${d.status}, rev ${d.revision}] ${d.text}\n  why: ${d.reason}\n  applies to: ${d.scope.paths.join(', ')}\n  mode: ${mode}\n  from: ${from}, ${d.createdAt.slice(0, 10)}${ev}`;
+}
+
+export function why(ident, { id } = {}) {
+  if (id) {
+    const d = getDecision(ident.storeDir, id);
+    const hist = d.history.length ? `\n  earlier revisions: ${d.history.map(h => `rev ${h.revision} (${h.status}, ${(h.scope?.paths ?? []).join(', ')}, ${String(h.updatedAt).slice(0, 10)})`).join('; ')}` : '';
+    return describe(d) + hist;
+  }
+  const active = listDecisions(ident.storeDir);
+  const proposed = listDecisions(ident.storeDir, { statuses: ['proposed'] });
+  if (!active.length && !proposed.length) return 'No remembered decisions or guards in this project.';
+  return [
+    ...active.map(describe),
+    ...(proposed.length ? ['Proposed lessons (not active until the user confirms):', ...proposed.map(describe)] : []),
+  ].join('\n');
+}

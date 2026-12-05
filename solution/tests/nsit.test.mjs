@@ -12,12 +12,13 @@ test('segments normalise ./ prefixes, backslashes and chained commands', () => {
   assert.deepEqual(segments('cd x && node ./scripts\\make-receipt.mjs  --a'), ['cd x', 'node scripts/make-receipt.mjs --a']);
 });
 
-test('guard matches only the guarded command, only for Bash, only with consent', () => {
+test('guard matches only the guarded command, only for shell tools (Bash, PowerShell), only with consent', () => {
   const run = c => matchGuard([guardDecision], 'Bash', { command: c })?.id ?? null;
   assert.equal(run('node scripts/make-receipt.mjs'), 'd_aaaaaaaaaa');
   assert.equal(run('cd . && node ./scripts/make-receipt.mjs'), 'd_aaaaaaaaaa');
   assert.equal(run('node scripts/make-receipt.mjs.bak'), null);
   assert.equal(run('node scripts/other.mjs'), null);
+  assert.equal(matchGuard([guardDecision], 'PowerShell', { command: 'node scripts/make-receipt.mjs' })?.id, 'd_aaaaaaaaaa');
   assert.equal(matchGuard([guardDecision], 'Write', { command: 'node scripts/make-receipt.mjs' }), null);
   assert.equal(matchGuard([{ ...guardDecision, enforcement: { consent: false } }], 'Bash', { command: 'node scripts/make-receipt.mjs' }), null);
   assert.equal(matchGuard([{ ...guardDecision, status: 'retired' }], 'Bash', { command: 'node scripts/make-receipt.mjs' }), null);
