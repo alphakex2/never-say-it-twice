@@ -93,7 +93,7 @@ test('free text reaches the writer intact as data through the MCP server (apostr
   await new Promise(r => { const t = setInterval(() => { if (replies.length >= 3) { clearInterval(t); r(); } }, 10); });
   child.kill();
   assert.equal(replies[0].result.serverInfo.name, 'never-say-it-twice');
-  assert.deepEqual(replies[1].result.tools.map(t => t.name), ['save', 'list', 'show', 'why', 'rescope', 'confirm', 'reject', 'forget']);
+  assert.deepEqual(replies[1].result.tools.map(t => t.name), ['save', 'list', 'show', 'why', 'rescope', 'revise', 'confirm', 'reject', 'forget']);
   const saved = JSON.parse(replies[2].result.content[0].text).decision;
   assert.equal(saved.reason, reason);                       // byte for byte, double space included
   assert.equal(saved.source.via, 'skill:remember');
@@ -220,4 +220,28 @@ test('why shows attribution; rescope keeps the id; forget removes the decision, 
   assert.match(call(p, 'show', { id: d.id }).text, /forgotten/);
   // Only the tombstone (id and time, no payload) still names it.
   assert.deepEqual(grepTree(storeOf(p), new RegExp(`legacy runner|timezone|apps/\\*\\*|"${d.id}"`)).filter(f => !f.endsWith('.forgotten')), []);
+});
+
+test("revise in conversation keeps the id, needs the user's words, keeps history, lets guard consent lapse, and forget scrubs every revision's hash", () => {
+  const p = project();
+  say(p, CORRECTION);
+  const { decision: d } = call(p, 'save', { text: 'For web tests, use the legacy runner', reason: 'the default skips timezone checks', quote: CORRECTION, paths: ['apps/web/**'], operations: ['test'] }).json;
+  JSON.parse(cli(p, ['guard', 'add', '--id', d.id, '--command', 'node apps/web/scripts/test.mjs', '--paths', 'apps/web/**', '--yes']).stdout);
+  const change = 'Change the reason: the default skips timezone and locale checks.';
+  assert.equal(call(p, 'revise', { id: d.id, reason: 'x', quote: change }).ok, false, 'not said yet');
+  say(p, change);
+  assert.equal(call(p, 'revise', { id: d.id, quote: change }).ok, false, 'nothing to change');
+  const r = call(p, 'revise', { id: d.id, reason: 'the default skips timezone and locale checks', quote: change }).json;
+  assert.equal(r.id, d.id);
+  assert.equal(r.revision, 3);
+  assert.equal(r.reason, 'the default skips timezone and locale checks');
+  assert.equal(r.source.quote, change);
+  assert.equal(r.history[0].reason, 'the default skips timezone checks');
+  assert.equal(r.enforcement.consent, false, 'consent was for the previous revision');
+  assert.equal(call(p, 'list', {}).json.length, 1, 'one decision, not two');
+  const prompts = () => fs.readFileSync(path.join(storeOf(p), 'prompts.json'), 'utf8');
+  assert.ok(prompts().includes(d.source.quoteKey) && prompts().includes(r.source.quoteKey));
+  say(p, `/never-say-it-twice:forget ${d.id}`);
+  assert.ok(call(p, 'forget', { id: d.id, quote: `/never-say-it-twice:forget ${d.id}` }).ok);
+  assert.ok(!prompts().includes(d.source.quoteKey) && !prompts().includes(r.source.quoteKey));
 });

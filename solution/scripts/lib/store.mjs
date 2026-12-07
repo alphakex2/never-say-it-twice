@@ -310,7 +310,8 @@ export function forgetDecision(storeDir, id) {
     writeAtomic(tombOf(storeDir, id), { id, forgottenAt: now() });
     scrubEvents(storeDir, id);
     scrubSessions(storeDir, id);
-    if (cur.source?.quoteKey) scrubPromptHash(storeDir, cur.source.quoteKey);
+    // Every revision's quote hash: a decision revised in conversation carries one per revising message.
+    for (const k of new Set([cur.source?.quoteKey, ...cur.history.map(h => h.source?.quoteKey)].filter(Boolean))) scrubPromptHash(storeDir, k);
     return { id, forgotten: true };
   });
 }

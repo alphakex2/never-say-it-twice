@@ -3,7 +3,7 @@
 Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
 plugin docs are `solution/README.md`.
 
-## Where things stand (after Step 06)
+## Where things stand (after Step 07)
 
 - **Plugin:** `solution/`. Hooks go through `scripts/nsit.mjs`; an MCP server `scripts/mcp.mjs` (`.mcp.json`, server
   `nsit`) gives skills structured tools. Modules in `scripts/lib/`: `identity`, `store`, `redact`, `prompts`
@@ -26,8 +26,11 @@ plugin docs are `solution/README.md`.
   are re-told when their evidence changes.
 - **Expiry:** unconditional / valid / expired / unknown (missing file, malformed JSON, missing field, non-number,
   a stored date, an unrecognised kind). Unknown withholds guidance and suspends a guard.
-- **Tests:** `node --test "solution/tests/*.test.mjs"`, 37 tests.
-- **Evidence:** `evidence/step05/` and `evidence/step06/` hold sanitized traces of every host run and a summary
+- **Tests:** `node --test "solution/tests/*.test.mjs"`, 38 tests.
+- **Revise (Step 07):** MCP tool `revise` changes a saved rule's text, reason or end condition in conversation
+  (quote-checked, same id, history kept, guard consent lapses); the `learn` skill uses it instead of saving a second rule.
+- **Evidence:** `evidence/step05/`, `evidence/step06/` and `evidence/step07/` (the six-criterion demo, its script
+  and `run-trial.mjs`) hold sanitized traces of every host run and a summary
   table each.
 - **Test targets:** a fixture template monorepo outside this repo, written as `<trials>/_template`, with
   `apps/web` (`testRunnerVersion: 1` in `apps/web/package.json`, the Step 05 expiry marker), `apps/api`, and
@@ -88,9 +91,16 @@ plugin docs are `solution/README.md`.
   refuses compound commands that change directory unless each part is allowed. Claude often declines a guarded
   command on its own once recall shows the guard; a direct user request was needed to witness some verdicts.
 
-## Next: Step 07
+## Step 07 (done)
 
-Not started. Open from Step 06: interactive terminal and macOS not run; the updated `why` skill text was not
-exercised on the host (Claude answered from injected context); recall of a guard doesn't mention `guard revoke`;
-opaque forms that don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry deferred;
-with a package's package.json missing, that package isn't detected for recall either.
+The six-criterion demo was rehearsed on Windows headless: see `evidence/step07/README.md` (setup, exact permissions,
+evidence table, demo script). Targets `<trials>/s07-main`, `s07-lesson`, `s07-clean`, `s07-unrelated`. One blocker
+found and fixed: no way to revise a rule in conversation (added `revise`). Still unverified: interactive terminal,
+macOS; the injected hook text isn't in Claude Code's stream (diagnostics and Claude's answers stand in for it).
+
+## Next: Step 08
+
+Not started. Open: the interactive terminal run (and its permission prompts for `save`, `revise`, `confirm`),
+macOS, marketplace owner, minimum Node version, license, the hand-in root README (./check FAIL until then). From
+Step 06: opaque forms that don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry
+deferred; with a package's package.json missing, that package isn't detected for recall either.

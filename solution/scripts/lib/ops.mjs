@@ -59,6 +59,23 @@ export function rescope(ident, { id, paths, quote }) {
   return reviseDecision(storeDir, id, cur.revision, { scope: { paths: ps, operations: cur.scope.operations } });
 }
 
+// The user changes a decision they already have (its rule, reason or end condition) in conversation. Same id; the
+// previous fields stay in its history. A user decision is now attributed to the words that changed it; an inferred
+// lesson stays inferred. Any guard consent lapses, as with every revision.
+export function revise(ident, { id, quote, text, reason, expires } = {}) {
+  const { storeDir } = ident;
+  const v = needQuote(storeDir, quote);
+  const cur = getDecision(storeDir, id);
+  if (cur.status !== 'active') throw new StoreError('invalid', `${id} is ${cur.status}; only an active decision can be revised`);
+  const changes = {};
+  if (typeof text === 'string' && text.trim()) changes.text = text;
+  if (typeof reason === 'string' && reason.trim()) changes.reason = reason;
+  if (expires !== undefined) changes.expires = expires;
+  if (!Object.keys(changes).length) throw new StoreError('invalid', 'give at least one of text, reason or expires');
+  if (!cur.source?.inferred) changes.source = { by: 'user', via: 'conversation', quote, verified: true, quoteKey: v.key };
+  return reviseDecision(storeDir, id, cur.revision, changes);
+}
+
 export function confirm(ident, { id, quote }) {
   const { storeDir } = ident;
   const cur = getDecision(storeDir, id);

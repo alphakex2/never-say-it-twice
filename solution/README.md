@@ -1,10 +1,10 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Status: Step 06.** It has durable, project-scoped
+A Claude Code plugin that gives Claude a project memory. **Status: Step 07.** It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
 recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
 and task it is about; it drops a decision whose end condition is met in the current checkout; and it lets you see
-who decided what, change its scope, and forget it. Guards are opt-in: you approve one for an exact command,
+who decided what, change it or its scope (same id, history kept), and forget it. Guards are opt-in: you approve one for an exact command,
 scope and decision revision, and can inspect and revoke it.
 
 ## What it has now
@@ -12,8 +12,8 @@ scope and decision revision, and can inspect and revoke it.
 | Part | Where | What it does |
 |---|---|---|
 | Hooks | `hooks/hooks.json` (found automatically; not listed in `plugin.json`, so each hook is registered once) | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure all call `scripts/nsit.mjs` |
-| MCP server `nsit` | `.mcp.json`, `scripts/mcp.mjs` | Tools `save`, `list`, `show`, `why`, `rescope`, `confirm`, `reject`, `forget`. Skills pass your words as JSON fields, never through a shell command line. Claude Code asks before each tool as usual. |
-| `never-say-it-twice:learn` | `skills/learn/` | Claude saves a rule you state in ordinary conversation ("for web tests, use X because Y"). Not one-off requests, not words you quote. |
+| MCP server `nsit` | `.mcp.json`, `scripts/mcp.mjs` | Tools `save`, `list`, `show`, `why`, `rescope`, `revise`, `confirm`, `reject`, `forget`. Skills pass your words as JSON fields, never through a shell command line. Claude Code asks before each tool as usual. |
+| `never-say-it-twice:learn` | `skills/learn/` | Claude saves a rule you state in ordinary conversation ("for web tests, use X because Y"). Changing a saved rule ("change the reason on the web test rule: ...") revises it with `revise`: same id, the old version in its history. Not one-off requests, not words you quote. |
 | `/never-say-it-twice:remember` | `skills/remember/` | Saves a decision you state, with its reason. Only you can run it. |
 | `never-say-it-twice:review` | `skills/review/` | Shows decisions and proposed lessons; confirms or rejects a lesson after you answer; changes a decision's scope when you ask (same id). |
 | `never-say-it-twice:why` | `skills/why/` | Each rule with its reason, scope, advisory or guard, and who it came from (your words, or inferred and whether you confirmed it) |
@@ -145,7 +145,7 @@ Inside the store:
 |---|---|---|
 | Rule text, reason, scope, expiry, every earlier revision | `decisions/<id>.json` | yes (file deleted) |
 | Your words (`source.quote`) and its salted hash (`source.quoteKey`) | `decisions/<id>.json` | yes |
-| The same salted hash among your recent message hashes | `prompts.json` | yes (that hash is dropped) |
+| The same salted hash (one per revision made in conversation) among your recent message hashes | `prompts.json` | yes (each is dropped) |
 | Other message hashes (other sentences), the salt | `prompts.json` | no: not tied to the decision; aged out after 12 h / 50 messages |
 | Lines naming the id (event, validity, action) | `events.jsonl` | yes |
 | "Already told" state for the id | `sessions.json` | yes |
@@ -225,7 +225,7 @@ node scripts/nsit.mjs guard clear
 | | |
 |---|---|
 | Runtime | Node.js, on `PATH` as `node`. Development runtime: Node 22.16. Minimum supported version not set yet. |
-| Windows 11 | Verified with Claude Code 2.1.336. `./try-plugin` and `./check` are bash scripts and need Git Bash. |
+| Windows 11 | Verified headless (`-p`) with Claude Code 2.1.337 (demo runs: `evidence/step07/`); the interactive terminal is not yet verified. `./try-plugin` and `./check` are bash scripts and need Git Bash. |
 | macOS | Unverified: no real run yet. |
 | Dependencies | None beyond Node's standard library (no `node:sqlite`). |
 
@@ -245,6 +245,7 @@ Interactive Claude Code asks before each tool. In `-p` mode nothing can be asked
 | Recall while working | none: hooks inject it. Only the project commands themselves need permission |
 | Confirm / reject a proposed lesson | `Skill(never-say-it-twice:review)` and `mcp__plugin_never-say-it-twice_nsit__confirm` or `__reject` |
 | Change a scope | `Skill(never-say-it-twice:review)` `mcp__plugin_never-say-it-twice_nsit__rescope` |
+| Change a saved rule's wording, reason or end | `Skill(never-say-it-twice:learn)` `mcp__plugin_never-say-it-twice_nsit__revise` |
 | Ask why | `Skill(never-say-it-twice:why)` |
 | `/never-say-it-twice:remember …`, `/never-say-it-twice:forget …` | none: you invoked the skill, and its `allowed-tools` covers its one write |
 

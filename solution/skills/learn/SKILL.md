@@ -27,5 +27,11 @@ To save, call the `mcp__plugin_never-say-it-twice_nsit__save` tool with structur
   "pointer":"/testRunnerVersion","op":">=","value":2}`. The rule ends once that condition is true. Don't invent one.
 - `origin`: `"conversation"`.
 
+If the user is changing a rule that is already saved (its wording, its reason, or when it ends: "change the reason
+on the web test rule: ..."), do not save a second one. Find its id (it is usually in the remembered decisions you
+were shown; otherwise `mcp__plugin_never-say-it-twice_nsit__list`) and call `mcp__plugin_never-say-it-twice_nsit__revise`
+with `id`, `quote` (their sentence, exactly) and only what changed: `text`, `reason` or `expires`. The id stays the
+same and the old version stays in its history. If it was a guard, tell the user its consent lapsed with the change.
+
 Then tell the user in one line what was saved: the id, the scope, that it is advisory (nothing is blocked), and
 whether it was a `duplicate` of a decision already saved. Then carry on with what they asked.

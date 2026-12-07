@@ -58,6 +58,20 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { id: ID, paths: PATHS, quote: QUOTE }, required: ['id', 'paths', 'quote'] },
   },
   {
+    name: 'revise',
+    description: 'Change the rule, reason or end condition of a saved decision when the user changes it ("change the reason on the web test rule: ..."). Keeps its id; the previous version stays in its history. Use this, not save, when a decision already exists for that rule.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: ID, quote: QUOTE,
+        text: str('The new rule, if the user changed it.'),
+        reason: str('The new reason, if the user changed it, in their wording.'),
+        expires: { type: ['object', 'null'], description: 'The new end condition (same shape as in save), or null to remove it. Omit to keep it.' },
+      },
+      required: ['id', 'quote'],
+    },
+  },
+  {
     name: 'confirm',
     description: 'Activate a proposed (inferred) lesson as an advisory decision. Only after the user said yes to it; quote their reply.',
     inputSchema: { type: 'object', properties: { id: ID, quote: QUOTE }, required: ['id', 'quote'] },
@@ -80,6 +94,7 @@ const HANDLERS = {
   show: (ident, a) => ops.show(ident, a),
   why: (ident, a) => ops.why(ident, a),
   rescope: (ident, a) => ops.rescope(ident, a),
+  revise: (ident, a) => ops.revise(ident, a),
   confirm: (ident, a) => ops.confirm(ident, a),
   reject: (ident, a) => ops.reject(ident, a),
   forget: (ident, a) => ops.forget(ident, a),
@@ -104,7 +119,7 @@ export function handle(msg, project) {
       return { jsonrpc: '2.0', id, result: {
         protocolVersion: params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'never-say-it-twice', version: '0.6.0' },
+        serverInfo: { name: 'never-say-it-twice', version: '0.7.0' },
       } };
     case 'ping': return { jsonrpc: '2.0', id, result: {} };
     case 'tools/list':
