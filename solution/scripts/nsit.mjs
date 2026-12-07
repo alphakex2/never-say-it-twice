@@ -33,7 +33,7 @@ import { recordPrompt } from './lib/prompts.mjs';
 import { noteFailure, noteSuccess, proposals } from './lib/lessons.mjs';
 import { describe, why as whyText } from './lib/ops.mjs';
 import { evaluate, inForce } from './lib/expiry.mjs';
-import { guardVerdict, consentStatus } from './lib/guard.mjs';
+import { guardVerdict, consentStatus, realish } from './lib/guard.mjs';
 import { doctor } from './lib/doctor.mjs';
 import { findPackages, packagesInPrompt, packagesInCommand, operationsOf, applicable, recallContext } from './lib/recall.mjs';
 
@@ -126,6 +126,8 @@ async function runHook(event) {
   const { storeDir, kind } = hookStore(input);
 
   const projectDir = hookStore(input).projectDir;
+  // projectDir is a real path; Claude's cwd may be the same folder through a symlink.
+  if (input.cwd) input.cwd = realish(input.cwd);
   const session = String(input.session_id ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8);
 
   if (event === 'PreToolUse') {
@@ -178,13 +180,13 @@ async function runHook(event) {
   }
   if (event === 'PostToolUseFailure') {
     observe(storeDir, event, input, { outcome: 'failure' });
-    if (SHELL_TOOLS.has(input.tool_name) && !input.is_interrupt) noteFailure(storeDir, session, input.tool_input?.command);
+    if (SHELL_TOOLS.has(input.tool_name) && !input.is_interrupt) noteFailure(storeDir, session, input.tool_input?.command, input.tool_name === 'PowerShell' ? 'powershell' : 'bash');
     return;
   }
   if (event === 'PostToolUse') {
     if (!SHELL_TOOLS.has(input.tool_name)) { observe(storeDir, event, input, { outcome: 'success' }); return; }
     const r = noteSuccess(storeDir, {
-      session, command: input.tool_input?.command, projectDir, cwd: input.cwd,
+      session, command: input.tool_input?.command, projectDir, cwd: input.cwd, shell: input.tool_name === 'PowerShell' ? 'powershell' : 'bash',
     });
     observe(storeDir, event, input, { outcome: 'success', ...(r ? { proposal: r.decision.id } : {}) });
     if (r) {

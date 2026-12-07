@@ -77,7 +77,8 @@ export function packagesInPrompt(prompt, pkgs) {
 }
 
 export function packagesInCommand(command, cwdRel, pkgs) {
-  const c = String(command ?? '').replace(/\\/g, '/');
+  // A Bash-escaped space (`cd apps/my\ web`) is a space; any other backslash is a Windows separator.
+  const c = String(command ?? '').replace(/\\ /g, ' ').replace(/\\/g, '/');
   const hits = new Set();
   for (const p of pkgs) {
     const d = escape(p.dir);

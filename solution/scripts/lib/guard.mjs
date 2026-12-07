@@ -85,7 +85,13 @@ function opaqueText(segment, shell) {
 
 // ---------- resolving what runs ----------
 
-const rel = (projectDir, abs) => path.relative(projectDir, abs).replace(/\\/g, '/');
+// The project dir is a real path (identity.mjs); a command may spell a path through a symlink (a symlinked home or
+// /tmp, or the project opened through a link). Resolve the longest existing part before comparing.
+export function realish(p) {
+  try { return fs.realpathSync.native(p); } catch { /* not there (yet) */ }
+  try { return path.join(fs.realpathSync.native(path.dirname(p)), path.basename(p)); } catch { return p; }
+}
+const rel = (projectDir, abs) => path.relative(projectDir, realish(abs)).replace(/\\/g, '/');
 // PowerShell takes \ as a folder separator on every host; Node's path module does so only on Windows, so PowerShell
 // path arguments are turned to / before resolving. Bash arguments are left as words() produced them.
 const asPath = (a, shell) => (shell === 'powershell' ? String(a).replace(/\\/g, '/') : a);

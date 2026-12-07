@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { redact } from './redact.mjs';
+import { splitSegments, words } from './guard.mjs';
 import { addDecision, reviseDecision as revise, withLock, writeAtomic, wasRejected, listDecisions } from './store.mjs';
 
 const PENDING_MS = 10 * 60 * 1000;
@@ -15,9 +16,10 @@ const PENDING_MS = 10 * 60 * 1000;
 const IGNORE = new Set(['ls', 'cat', 'head', 'tail', 'grep', 'rg', 'find', 'echo', 'pwd', 'cd', 'which', 'type', 'test', 'git', 'dir', 'stat', 'wc', 'sleep', 'true', 'false']);
 const WEAK = new Set(['run', 'the', 'and', 'node', 'npm', 'npx', 'pnpm', 'yarn', 'mjs', 'js', 'cjs', 'ts', 'scripts', 'script', 'src']);
 
-// The command that did the work: the last segment of a chain (`cd apps/web && npm test` -> `npm test`).
-export function mainSegment(command) {
-  const segs = String(command ?? '').split(/&&|\|\||;|\n/).map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean);
+// The command that did the work: the last segment of a chain (`cd apps/web && npm test` -> `npm test`). Split with
+// the shell's own quoting rules (the guard's tokenizer), so `node "a;b.mjs"` is one segment.
+export function mainSegment(command, shell = 'bash') {
+  const segs = splitSegments(String(command ?? ''), shell).map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean);
   return segs.at(-1) ?? '';
 }
 
@@ -37,11 +39,13 @@ export function sameTask(failed, succeeded) {
 
 // Where the lesson applies: the folder Claude ran it in, if not the project root; else the folder of the first
 // project path in the command (two levels deep at most, e.g. apps/web); else the whole project.
-export function lessonScope(projectDir, cwd, command) {
+export function lessonScope(projectDir, cwd, command, shell = 'bash') {
   const rel = cwd ? path.relative(projectDir, cwd).replace(/\\/g, '/') : '';
   if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return [`${rel.split('/').slice(0, 2).join('/')}/**`];
-  for (const tok of mainSegment(command).split(' ').slice(1)) {
-    const t = tok.replace(/^["']|["']$/g, '').replace(/\\/g, '/').replace(/^\.\//, '');
+  // Arguments as the shell sees them: "apps/my web/x.mjs" is one argument, not "apps/my and web/x.mjs" (which
+  // gave the over-broad apps/** before Step 08).
+  for (const tok of words(mainSegment(command, shell), shell).slice(1)) {
+    const t = tok.replace(/\\/g, '/').replace(/^\.\//, '');
     if (!t || t.startsWith('-') || t.startsWith('/') || t.includes('..') || /^[A-Za-z]:/.test(t)) continue;
     const parts = t.split('/');
     if (parts.length < 2) continue;
@@ -61,29 +65,29 @@ function savePending(storeDir, p) {
   else fs.rmSync(pendingFile(storeDir), { force: true });
 }
 
-export function noteFailure(storeDir, session, command) {
+export function noteFailure(storeDir, session, command, shell = 'bash') {
   if (!command) return;
   withLock(storeDir, 'pending', () => {
     const p = loadPending(storeDir);
-    p[session] = { ts: new Date().toISOString(), command: redact(mainSegment(command)).slice(0, 300) };
+    p[session] = { ts: new Date().toISOString(), command: redact(mainSegment(command, shell)).slice(0, 300) };
     savePending(storeDir, p);
   });
 }
 
 // Called on every successful shell command. Returns the proposal (new or seen again) or null.
-export function noteSuccess(storeDir, { session, command, projectDir, cwd }) {
+export function noteSuccess(storeDir, { session, command, projectDir, cwd, shell = 'bash' }) {
   return withLock(storeDir, 'pending', () => {
     const p = loadPending(storeDir);
     const f = p[session];
     if (!f || Date.now() - Date.parse(f.ts) >= PENDING_MS) { if (f) { delete p[session]; savePending(storeDir, p); } return null; }
-    const ok = redact(mainSegment(command)).slice(0, 300);
+    const ok = redact(mainSegment(command, shell)).slice(0, 300);
     if (!sameTask(f.command, ok)) return null;          // keep waiting: the next success may be the alternative
     delete p[session];
     savePending(storeDir, p);
 
     const evidence = { failed: f.command, succeeded: ok, firstSeen: f.ts, lastSeen: new Date().toISOString(), count: 1 };
     if (wasRejected(storeDir, evidence)) return null;   // the user said no to this lesson before
-    const scope = { paths: lessonScope(projectDir, cwd, command) };
+    const scope = { paths: lessonScope(projectDir, cwd, command, shell) };
     const where = scope.paths[0] === '**' ? 'In this project' : `In ${scope.paths[0].replace(/\/\*\*$/, '')}`;
     const r = addDecision(storeDir, {
       status: 'proposed',
