@@ -15,6 +15,7 @@ import path from 'node:path';
 import { listDecisions, writeAtomic, withLock } from './store.mjs';
 import { evaluate, inForce, describeCondition } from './expiry.mjs';
 import { consentStatus } from './guard.mjs';
+import { origin, reasonText } from './ops.mjs';
 
 // ---------- packages ----------
 
@@ -132,7 +133,10 @@ function withSession(storeDir, session, fn) {
 function line(d, v) {
   const cond = v.state === 'valid' ? ` [in force: ${v.detail}]` : '';
   const mode = consentStatus(d).effective ? `guard${d.enforcement.alternative ? `; allowed instead: ${d.enforcement.alternative}` : ''}` : 'advisory';
-  return `- ${d.id} (${d.scope.paths.join(', ')}; ${mode}): ${d.text}. Why: ${d.reason}${cond}`;
+  // An inferred lesson says where it came from and whether the user agreed: without this a fresh session sees only
+  // "inferred" and treats a confirmed lesson as a pending guess (Step 08 reproduction).
+  const from = d.source?.inferred ? ` Origin: ${origin(d)}` + (d.source.confirmedBy ? '; it is an agreed rule, not a pending proposal.' : '.') : '';
+  return `- ${d.id} (${d.scope.paths.join(', ')}; ${mode}): ${d.text}. Why: ${reasonText(d)}${cond}${from}`;
 }
 const endedLine = (d, v) => `- ${d.id} no longer applies: ${v.detail}. Do not follow it ("${d.text}"); use the project's normal command. Mention ${d.id} if you explain the choice.`;
 const withheldLine = (d, v) => `- ${d.id} is withheld: its end condition (${describeCondition(d.expires)}) cannot be checked because ${v.detail}. Do not rely on it ("${d.text}"); if it matters, ask the user.`;

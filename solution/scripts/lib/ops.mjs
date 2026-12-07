@@ -103,6 +103,23 @@ export function list(ident, { status = 'active' } = {}) {
 
 export const show = (ident, { id }) => withValidity(ident, getDecision(ident.storeDir, id));
 
+// Where a decision came from and, for an inferred lesson, whether the user has agreed to it. Both are kept: a
+// confirmed lesson is still inferred (Claude drew it from what happened), and it is no longer a pending proposal.
+// Used by recall (what a fresh session is told) and by why/review, so the two never disagree.
+const HOW = { 'inferred:failure-recovery': 'inferred by Claude from a failed run and a successful retry' };
+export function origin(d, { quote = false } = {}) {
+  const s = d.source ?? {};
+  if (!s.inferred) return `stated by ${s.by === 'user' ? 'the user' : s.by} via ${s.via}`;
+  const how = HOW[s.via] ?? `inferred by Claude (${s.via})`;
+  if (!s.confirmedBy) return `${how}; NOT confirmed by the user`;
+  const who = s.confirmedBy === 'user' ? 'the user' : s.confirmedBy;
+  return `${how}; confirmed by ${who} on ${String(s.confirmedAt).slice(0, 10)}` + (quote && s.confirmQuote ? ` ("${s.confirmQuote}")` : '');
+}
+
+// Lessons saved before 0.8.0 begin their reason with "Inferred from this session:", which is wrong when read in a
+// later session; origin() says how it was inferred instead.
+export const reasonText = d => (d.source?.inferred ? String(d.reason).replace(/^Inferred from this session:\s*/, '') : d.reason);
+
 // Plain language: what it says, where it applies, whether it is advisory or a guard, and who it came from.
 export function describe(d, projectDir) {
   const s = d.source ?? {};
@@ -112,12 +129,8 @@ export function describe(d, projectDir) {
     : e.command
       ? `advisory; guard consent for "${e.command}" is NOT in effect: ${c.reason}. Only the user can approve again (nsit.mjs guard add ... --yes)`
       : 'advisory (Claude is told; nothing is blocked)';
-  let from;
-  if (s.inferred) {
-    from = `inferred by Claude via ${s.via}` + (s.confirmedBy ? `; confirmed by ${s.confirmedBy} on ${String(s.confirmedAt).slice(0, 10)}` + (s.confirmQuote ? ` ("${s.confirmQuote}")` : '') : '; NOT confirmed');
-  } else {
-    from = `${s.by} via ${s.via}` + (s.quote ? `, in their words: "${s.quote}"${s.verified ? ' (matches a message they sent)' : ''}` : '');
-  }
+  const from = origin(d, { quote: true }) +
+    (!s.inferred && s.quote ? `, in their words: "${s.quote}"${s.verified ? ' (matches a message they sent)' : ''}` : '');
   const ev = d.evidence ? `\n  evidence: \`${d.evidence.failed}\` failed, then \`${d.evidence.succeeded}\` succeeded (seen ${d.evidence.count}x, last ${d.evidence.lastSeen.slice(0, 10)})` : '';
   const ops = d.scope.operations?.length ? ` (${d.scope.operations.join(', ')})` : '';
   let valid = '';
@@ -126,7 +139,7 @@ export function describe(d, projectDir) {
     const label = { unconditional: 'yes, unconditional', valid: 'yes', expired: 'no, ended', unknown: 'withheld and any guard suspended (unknown)' }[v.state];
     valid = `\n  in force in this checkout: ${label}: ${v.detail}`;
   }
-  return `${d.id} [${d.status}, rev ${d.revision}] ${d.text}\n  why: ${d.reason}\n  applies to: ${d.scope.paths.join(', ')}${ops}${valid}\n  mode: ${mode}\n  from: ${from}, ${d.createdAt.slice(0, 10)}${ev}`;
+  return `${d.id} [${d.status}, rev ${d.revision}] ${d.text}\n  why: ${reasonText(d)}\n  applies to: ${d.scope.paths.join(', ')}${ops}${valid}\n  mode: ${mode}\n  from: ${from}, ${d.createdAt.slice(0, 10)}${ev}`;
 }
 
 export function why(ident, { id } = {}) {

@@ -177,7 +177,7 @@ test('accept: confirmation needs the user\'s words sent after the proposal; it b
   assert.deepEqual(c.json.enforcement, { consent: false, mode: 'advisory' });
   assert.equal(c.json.source.inferred, true);
   assert.equal(c.json.source.confirmedBy, 'user');
-  assert.match(call(p, 'why', { id: d.id }).text, /inferred by Claude.*confirmed by user/);
+  assert.match(call(p, 'why', { id: d.id }).text, /inferred by Claude from a failed run and a successful retry; confirmed by the user on \d{4}-\d{2}-\d{2} \("Yes, keep that lesson."\)/);
   // Seen again after confirmation: nothing new is proposed.
   failThenPass(p, 'node apps/web/scripts/test.mjs', 'node apps/web/scripts/test.mjs --runner legacy');
   assert.equal(call(p, 'list', { status: 'proposed' }).json.length, 0);
@@ -244,4 +244,44 @@ test("revise in conversation keeps the id, needs the user's words, keeps history
   say(p, `/never-say-it-twice:forget ${d.id}`);
   assert.ok(call(p, 'forget', { id: d.id, quote: `/never-say-it-twice:forget ${d.id}` }).ok);
   assert.ok(!prompts().includes(d.source.quoteKey) && !prompts().includes(r.source.quoteKey));
+});
+
+test('a confirmed lesson is recalled in a fresh session as inferred AND confirmed, advisory, never as a pending guess', () => {
+  // Regression (Step 08 reproduction): recall said only "Why: Inferred from this session: ..." for a lesson the user
+  // had confirmed, and a fresh session called it "only a guess ... not something you've approved".
+  const p = project();
+  fs.writeFileSync(path.join(p, 'apps', 'web', 'package.json'), JSON.stringify({ name: 'web' }));
+  failThenPass(p, 'node apps/web/scripts/test.mjs', 'node apps/web/scripts/test.mjs --runner legacy');
+  const [d] = call(p, 'list', { status: 'proposed' }).json;
+  assert.doesNotMatch(d.reason, /this session/);
+  say(p, 'Yes, keep that lesson for apps/web.');
+  assert.ok(call(p, 'confirm', { id: d.id, quote: 'Yes, keep that lesson for apps/web.' }).ok);
+  const recalled = (session, prompt = 'Run the web tests.') => JSON.parse(say(p, prompt, session).stdout || '{}').hookSpecificOutput?.additionalContext ?? '';
+  const t = recalled('fresh-one');
+  const lineOf = t.split('\n').find(l => l.startsWith(`- ${d.id} `));
+  assert.ok(lineOf, t);
+  assert.match(lineOf, /\(apps\/web\/\*\*; advisory\)/);
+  assert.match(lineOf, /Origin: inferred by Claude from a failed run and a successful retry; confirmed by the user on \d{4}-\d{2}-\d{2}; it is an agreed rule, not a pending proposal\./);
+  assert.match(lineOf, /Why: `node apps\/web\/scripts\/test.mjs` failed, then `node apps\/web\/scripts\/test.mjs --runner legacy` succeeded/);
+  assert.doesNotMatch(t, /this session|NOT confirmed|NOT active|awaiting/);
+  // why/review say the same origin and status.
+  assert.match(call(p, 'why', { id: d.id }).text, /\[active, rev 2\][\s\S]*mode: advisory[\s\S]*from: inferred by Claude from a failed run and a successful retry; confirmed by the user on/);
+
+  // A lesson stored by an older version keeps its old reason text on disk; recall no longer repeats "this session".
+  const file = path.join(storeOf(p), 'decisions', `${d.id}.json`);
+  const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...old, reason: `Inferred from this session: ${old.reason}` }));
+  const t2 = recalled('fresh-two');
+  assert.match(t2, /confirmed by the user/);
+  assert.doesNotMatch(t2, /this session/);
+
+  // An inferred lesson made active without the user's confirmation (only possible from the terminal) says so.
+  const q = project();
+  fs.writeFileSync(path.join(q, 'apps', 'web', 'package.json'), JSON.stringify({ name: 'web' }));
+  failThenPass(q, 'node apps/web/scripts/test.mjs', 'node apps/web/scripts/test.mjs --runner legacy');
+  const [e] = call(q, 'list', { status: 'proposed' }).json;
+  assert.equal(cli(q, ['revise', e.id, '--expect-revision', '1', '--status', 'active']).status, 0);
+  const t3 = JSON.parse(say(q, 'Run the web tests.', 'fresh-three').stdout).hookSpecificOutput.additionalContext;
+  assert.match(t3, /Origin: inferred by Claude from a failed run and a successful retry; NOT confirmed by the user\./);
+  assert.doesNotMatch(t3, /agreed rule/);
 });

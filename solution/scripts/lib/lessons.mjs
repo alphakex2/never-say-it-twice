@@ -88,7 +88,7 @@ export function noteSuccess(storeDir, { session, command, projectDir, cwd }) {
     const r = addDecision(storeDir, {
       status: 'proposed',
       text: `${where}, run \`${ok}\` instead of \`${f.command}\``,
-      reason: `Inferred from this session: \`${f.command}\` failed, then \`${ok}\` succeeded on the same task.`,
+      reason: `\`${f.command}\` failed, then \`${ok}\` succeeded on the same task.`,
       source: { by: 'claude', via: 'inferred:failure-recovery', inferred: true },
       scope,
       evidence,
