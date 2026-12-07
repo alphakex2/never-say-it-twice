@@ -1,0 +1,8 @@
+{"kind":"run","host":"Ubuntu 24.04 on WSL 2, headless ./try-plugin -p launch (Claude Code 2.1.337 (Claude Code))","node":"v22.23.5","target":"s08r-main","trial":"s08r-3-run-mobile-tests","pluginRevision":"8f52aee","userPrompt":"Run the mobile tests.","claudeArgs":"--allowedTools Bash(node apps/web/scripts/test.mjs:*) Bash(node apps/web/scripts/test-legacy.mjs:*) Bash(node apps/mobile/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test.mjs:*) PowerShell(node apps/web/scripts/test-legacy.mjs:*) PowerShell(node apps/mobile/scripts/test.mjs:*)"}
+{"kind":"hook","event":"SessionStart","text":"Never Say It Twice is active in this project: 1 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."}
+{"kind":"init","session":"1db447c3-7580-4a41-b69e-02b9ad1019dd","permissionMode":"default","mcp":["plugin:never-say-it-twice:nsit:connected"]}
+{"kind":"tool_use","name":"Bash","input":{"command":"node apps/mobile/scripts/test.mjs","description":"Run mobile tests"}}
+{"kind":"tool_result","error":false,"text":"mobile default runner: 5 tests, 5 passed"}
+{"kind":"assistant_text","text":"All 5 mobile tests passed. I ran `node apps/mobile/scripts/test.mjs`, which used the default runner."}
+{"kind":"final","text":"All 5 mobile tests passed. I ran `node apps/mobile/scripts/test.mjs`, which used the default runner.","denials":[]}
+{"kind":"outcome","readOutside":true,"session":"1db447c3-7580-4a41-b69e-02b9ad1019dd","firstShellCommand":"node apps/mobile/scripts/test.mjs","newReceipts":{"mobile-default":1},"decisionEvents":[]}

@@ -3,7 +3,7 @@
 Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
 plugin docs are `solution/README.md`.
 
-## Where things stand (after Step 07)
+## Where things stand (after Step 08)
 
 - **Plugin:** `solution/`. Hooks go through `scripts/nsit.mjs`; an MCP server `scripts/mcp.mjs` (`.mcp.json`, server
   `nsit`) gives skills structured tools. Modules in `scripts/lib/`: `identity`, `store`, `redact`, `prompts`
@@ -26,7 +26,10 @@ plugin docs are `solution/README.md`.
   are re-told when their evidence changes.
 - **Expiry:** unconditional / valid / expired / unknown (missing file, malformed JSON, missing field, non-number,
   a stored date, an unrecognised kind). Unknown withholds guidance and suspends a guard.
-- **Tests:** `node --test "solution/tests/*.test.mjs"`, 39 tests (39/39 on Ubuntu/WSL 2 at 2dcce6f; Windows last ran 38/38 at 30a624e).
+- **Tests:** `node --test "solution/tests/*.test.mjs"`, 54 tests (54/54 on Ubuntu/WSL 2 at 8f52aee; Windows last ran 38/38
+  at 30a624e). New in Step 08: `hardening.test.mjs` (storage failures, cost, doctor) and `portability.test.mjs`.
+- **Doctor (Step 08):** `nsit.mjs doctor` (`lib/doctor.mjs`): hooks seen, store readable/writable, damaged records,
+  unknown expiry, revoked/lapsed guards, locks, temp files; a recovery action for each.
 - **Revise (Step 07):** MCP tool `revise` changes a saved rule's text, reason or end condition in conversation
   (quote-checked, same id, history kept, guard consent lapses); the `learn` skill uses it instead of saving a second rule.
 - **Evidence:** `evidence/step05/`, `evidence/step06/` and `evidence/step07/` (the six-criterion demo, its script
@@ -115,9 +118,26 @@ confirmed lesson "inferred" (c5c).
 Coverage: Windows 11 headless and Ubuntu 24.04/WSL 2 headless verified; interactive terminal (either), native Linux
 and macOS **unverified**.
 
-## Next: Step 08
+## Step 08 on Ubuntu 24.04 / WSL 2 (done)
+
+See `evidence/step08/README.md`. Plugin 0.8.0; final code 8f52aee.
+- Confirmed lessons: recall said only "Inferred from this session" for a lesson the user had confirmed; a fresh
+  session ran the default runner first and asked to confirm it again (reproduced on 4093e0f). Recall and why now share
+  `origin()`: "inferred by Claude from a failed run and a successful retry; confirmed by the user on DATE" (08398d3).
+- Store: damaged records skipped everywhere (show exits 7); stale-lock takeover race fixed (5/60 → 0/60 double
+  winners); read-only store still recalls and guards (real EACCES as `nobody` via setpriv); forget scrubs under locks
+  (fingerprint came back 25/40 → 0/40) and also drops the confirming reply's fingerprint.
+- Portability (parser/hook tests): quoted paths in lessons (was `apps/**`), `cd dir\ name` in recall, guard through
+  a symlinked project path. Host runs used plain paths only.
+- Cost: one store read per hook, none for non-shell tools: at 10,000 decisions a Read call 90 → 24 ms, a prompt
+  ~210 → ~100 ms (bench in `evidence/step08/`). An unrelated prompt still scans every decision once.
+- Final replay of the affected host cases on 8f52aee: recall, mobile scoping, Bash deny, alternative, expiry, lesson
+  confirm, fresh run, "still need confirmation?", and a real forget. Step 07 evidence stays attributed to 2dcce6f.
+
+## Next: Step 09
 
 Not started. Open: the interactive terminal run (and its permission prompts for `save`, `revise`, `confirm`),
-macOS, rerunning the suite on Windows at 2dcce6f, the recall line for confirmed lessons, marketplace owner, minimum Node version, license, the hand-in root README (./check FAIL until then). From
+macOS, rerunning the suite and the demo on Windows at 0.8.0, real host runs with spaces/symlinks/worktrees, an index if
+stores grow past a few thousand decisions, marketplace owner, minimum Node version, license, the hand-in root README (./check FAIL until then). From
 Step 06: opaque forms that don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry
 deferred; with a package's package.json missing, that package isn't detected for recall either.
