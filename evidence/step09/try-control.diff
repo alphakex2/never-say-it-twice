@@ -1,0 +1,4 @@
+80c80
+< exec claude --setting-sources project,local --plugin-dir "$repo/solution" "$@"
+---
+> exec claude --setting-sources project,local "$@"
