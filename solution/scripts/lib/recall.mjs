@@ -153,8 +153,8 @@ const withheldLine = (d, v) => `- ${d.id} is withheld: its end condition (${desc
 // The context to add for this session now (or '' if nothing new), plus one record per decision for diagnostics.
 // `targets`: decisions that apply to what is being asked or run. Every decision this session already saw is also
 // re-evaluated, so a change in its evidence is reported even when the current request is about something else.
-export function recallContext(storeDir, projectDir, session, targets) {
-  const active = listDecisions(storeDir);
+// `active`: the caller's list of active decisions (one read of the store per hook); read here if not given.
+export function recallContext(storeDir, projectDir, session, targets, active = listDecisions(storeDir)) {
   const byId = new Map(active.map(d => [d.id, d]));
   return withSession(storeDir, session, seen => {
     const consider = new Map(targets.map(d => [d.id, d]));

@@ -30,7 +30,7 @@ import {
   confirmDecision, rejectDecision,
 } from './lib/store.mjs';
 import { recordPrompt } from './lib/prompts.mjs';
-import { noteFailure, noteSuccess, proposals } from './lib/lessons.mjs';
+import { noteFailure, noteSuccess } from './lib/lessons.mjs';
 import { describe, why as whyText } from './lib/ops.mjs';
 import { evaluate, inForce } from './lib/expiry.mjs';
 import { guardVerdict, consentStatus, realish } from './lib/guard.mjs';
@@ -45,14 +45,13 @@ const DIRECTIVE = /\b(use|don'?t|do not|never|always|prefer|avoid|instead|stop|m
 const LASTING = /\b(because|since|so that|from now on|going forward|in this (repo|project)|every time|whenever)\b/i;
 export const looksLikeRule = prompt => typeof prompt === 'string' && prompt.length < 2000 && DIRECTIVE.test(prompt) && LASTING.test(prompt);
 
-function promptContext(storeDir, prompt) {
+function promptContext(storeDir, prompt, pending) {
   const notes = [];
   if (looksLikeRule(prompt)) {
     notes.push('Never Say It Twice: if this message sets a lasting rule for this project (a correction or convention ' +
       'with a reason), save it with the never-say-it-twice:learn skill. Do not save one-off requests for this task only, ' +
       'or words the user is quoting, reporting or asking about.');
   }
-  const pending = proposals(storeDir);
   if (pending.length) {
     notes.push('Never Say It Twice: proposed lesson(s) awaiting the user\'s answer (inferred, NOT active):\n' +
       pending.map(describe).join('\n') +
@@ -131,6 +130,8 @@ async function runHook(event) {
   const session = String(input.session_id ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8);
 
   if (event === 'PreToolUse') {
+    // Only shell commands can be guarded or reach a package; any other tool call reads no decision at all.
+    if (!SHELL_TOOLS.has(input.tool_name)) { observe(storeDir, event, input, { decision: 'pass' }); return; }
     const all = listDecisions(storeDir);
     const cwdRel0 = input.cwd ? path.relative(projectDir, input.cwd).replace(/\\/g, '/') : '';
     const cwdRel = cwdRel0.startsWith('..') || path.isAbsolute(cwdRel0) ? '' : cwdRel0;
@@ -170,13 +171,11 @@ async function runHook(event) {
       // Deferred recall: the command shows which package this is about.
       const cmd = input.tool_input?.command;
       const pkgs = packagesInCommand(cmd, cwdRel, findPackages(projectDir));
-      const r = recallContext(storeDir, projectDir, session, applicable(all, pkgs, operationsOf(cmd), { fromCommand: true }));
+      const r = recallContext(storeDir, projectDir, session, applicable(all, pkgs, operationsOf(cmd), { fromCommand: true }), all);
       for (const rec of r.records) observe(storeDir, 'Recall', input, rec);
       if (r.text) emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: r.text } });
       return;
     }
-    observe(storeDir, event, input, { decision: 'pass' });
-    return;
   }
   if (event === 'PostToolUseFailure') {
     observe(storeDir, event, input, { outcome: 'failure' });
@@ -211,19 +210,22 @@ async function runHook(event) {
     if (typeof input.prompt === 'string') { try { ensureProject(storeDir, kind); recordPrompt(storeDir, input.prompt, session); } catch { /* see doctor */ } }
     // Scoped recall: a prompt naming a package and an operation gets that package's decisions now, before the
     // first tool call. A prompt naming no package gets only project-wide ones; the rest wait for PreToolUse.
-    const all = listDecisions(storeDir);
+    // One read of the store per hook: active decisions and proposals together.
+    const every = listDecisions(storeDir, { statuses: ['active', 'proposed'] });
+    const all = every.filter(d => d.status === 'active');
     const named = packagesInPrompt(input.prompt, findPackages(projectDir));
-    const r = recallContext(storeDir, projectDir, session, applicable(all, named, operationsOf(input.prompt)));
+    const r = recallContext(storeDir, projectDir, session, applicable(all, named, operationsOf(input.prompt)), all);
     for (const rec of r.records) observe(storeDir, 'Recall', input, rec);
-    const ctx = [r.text, promptContext(storeDir, input.prompt)].filter(Boolean).join('\n\n');
+    const ctx = [r.text, promptContext(storeDir, input.prompt, every.filter(d => d.status === 'proposed'))].filter(Boolean).join('\n\n');
     if (ctx) emit({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } });
     return;
   }
   if (event === 'SessionStart') {
     sweepTemp(storeDir);
-    const active = listDecisions(storeDir);
+    const every = listDecisions(storeDir, { statuses: ['active', 'proposed'] });
+    const active = every.filter(d => d.status === 'active');
     const guards = active.filter(d => d.enforcement?.consent && inForce(evaluate(d, projectDir))).length;
-    const pending = proposals(storeDir).length;
+    const pending = every.length - active.length;
     if (active.length) ensureProject(storeDir, kind);
     emit({
       hookSpecificOutput: {

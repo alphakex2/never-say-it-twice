@@ -236,3 +236,25 @@ test('malformed side files (prompts, sessions, events, pending, project.json) ne
   assert.equal(hook(p, 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'node apps/web/scripts/a.mjs --b' } }).status, 0);
   assert.equal(json(cli(p, ['show', good.id])).id, good.id);
 });
+
+test('cost: each hook reads every decision at most once, and a non-shell tool call reads none', () => {
+  // Regression (Step 08 benchmark): prompts read the store 3 times, shell commands and SessionStart twice, and every
+  // non-shell tool call (Read, Edit, ...) once for nothing; at 10,000 decisions a Read call waited 90 ms instead of 24.
+  const p = webProject();
+  for (let i = 0; i < 20; i++) json(cli(p, ['remember', '--text', `Synthetic rule ${i} for pkg${i}`, '--reason', 'r', '--paths', `apps/pkg${i}/**`]));
+  const pre = path.join(tmpDir(), 'count.mjs');
+  const out = path.join(path.dirname(pre), 'count.json');
+  fs.writeFileSync(pre, `import fs from 'node:fs';
+const n = { reads: 0 }; const rf = fs.readFileSync;
+fs.readFileSync = function (f, ...a) { if (/[\\\\/]decisions[\\\\/]d_[a-z2-7]{10}\\.json$/.test(String(f))) n.reads++; return rf.call(this, f, ...a); };
+process.on('exit', () => fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify(n)));`);
+  const reads = (event, body) => {
+    spawnSync(process.execPath, ['--import', `file://${pre}`, BIN, 'hook', event], { input: JSON.stringify({ session_id: `c-${Math.random()}`.slice(0, 8), cwd: p, ...body }), cwd: p, env: { ...process.env, CLAUDE_PROJECT_DIR: p } });
+    return JSON.parse(fs.readFileSync(out, 'utf8')).reads;
+  };
+  assert.equal(reads('UserPromptSubmit', { prompt: 'What does this repo do?' }), 20);
+  assert.equal(reads('UserPromptSubmit', { prompt: 'Run the web tests.' }), 20);
+  assert.equal(reads('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } }), 20);
+  assert.equal(reads('SessionStart', { source: 'startup' }), 20);
+  assert.equal(reads('PreToolUse', { tool_name: 'Read', tool_input: { file_path: 'README.md' } }), 0);
+});
