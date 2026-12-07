@@ -52,6 +52,9 @@ with a `package.json`.
 
 Each line names the decision id, scope, advisory or guard, the rule, the reason and the evidence ("in force:
 apps/web/package.json /testRunnerVersion is 1; it ends at >= 2"). A session hears each decision once per state.
+An inferred lesson also says where it came from and whether you agreed to it ("Origin: inferred by Claude from a
+failed run and a successful retry; confirmed by the user on 2026-12-07; it is an agreed rule, not a pending
+proposal"), so a later session neither treats it as a guess nor asks you again. A confirmed lesson stays advisory.
 
 ## Expiry (evaluated per checkout, never stored)
 
@@ -151,7 +154,45 @@ Inside the store:
 | "Already told" state for the id | `sessions.json` | yes |
 | That the id existed, and when it was forgotten | `decisions/<id>.forgotten` | stays (no text) |
 | Inferred-lesson evidence (two commands, times, count) | in the decision file | yes; a rejected pair leaves only its hash in `rejected.json` |
-- `locks/`: short-lived write locks.
+| The salted hash of the reply that confirmed a lesson | `prompts.json` | yes (recomputed from the stored reply, then dropped) |
+
+`forget` rewrites `prompts.json` and `sessions.json` under their locks, so a message recorded at the same moment
+cannot write the forgotten hash back. A damaged decision file can still be forgotten.
+
+- `locks/`: short-lived write locks. A file holds `<pid> <token>`; a lock whose owner died, or older than 10 s, is
+  taken over. Taking over is serialized by `<name>.lock.takeover`, so two writers can never both take the same stale
+  lock, and a process releases only its own lock.
+
+### When something goes wrong
+
+| Failure | What still works | What you see |
+|---|---|---|
+| A decision file is torn, hand-edited or the wrong shape | every other decision: list, recall, guards | it is skipped everywhere; `show <id>` exits 7 and says why; `doctor` lists it |
+| The store can be read but not written (owned by another user, read-only mount, disk full) | recall and guards | saving, confirming and forgetting fail with the system error; a session may be told a decision again |
+| The store can't be read (permissions, a file where the folder should be) | nothing is enforced: hooks never fail closed, so every command passes | `doctor`: `store-unreadable` |
+| A process is killed while writing | the previous version of the file | a temp file, removed at the next session start |
+| `prompts.json`, `sessions.json`, `events.jsonl` or `project.json` is garbage | recall and guards (these are rebuilt or ignored) | quotes from before the damage can't be verified; ask again |
+
+### Diagnosing: `nsit.mjs doctor`
+
+`node scripts/nsit.mjs doctor` prints JSON: whether the store exists and can be read and written (a probe file is
+created and removed), when each hook last reached this store, every decision's validity and guard consent, and a
+list of problems, each with a recovery action. It prints ids, states and file names, never rule text, quotes or
+prompt text.
+
+| `problem` | Meaning | Recovery |
+|---|---|---|
+| `hooks-never-ran` | no hook event has reached this store | start Claude here with the plugin enabled (`/plugin`, or `claude --plugin-dir <full path>`); each repo or folder has its own store, so check the project folder |
+| `store-unreadable` | the store can't be listed: guards are **not** enforced | make it a readable folder for this user (move a same-named file aside, fix owner/permissions) |
+| `store-unwritable` | readable, not writable | give this user write access (e.g. `chown -R "$(id -u)" <store>`); recall and guards keep working meanwhile |
+| `damaged-record` | a decision file can't be used | restore it, or `nsit.mjs forget <id>` |
+| `expiry-unknown` | the end condition can't be checked here: guidance withheld, guard suspended | restore the marker, or `nsit.mjs revise <id> --expect-revision N --expires '<json>'` (or `null`) |
+| `guard-revoked` | you revoked the guard: the decision is advisory | nothing, if advice is enough; else `guard add --id <id> ... --yes` |
+| `guard-lapsed` | consent was for an earlier revision or scope | `guard add --id <id> ... --yes` to approve the current one |
+| `stale-lock`, `temp-files` | left by a killed process | cleared automatically; safe to delete when no session is running |
+
+Examples of each, from real runs (two with a real permission error as an unprivileged user):
+`evidence/step08/doctor-cases.md`.
 
 The plugin never edits the project's `CLAUDE.md` and makes no network calls. Secrets (API keys, tokens,
 `KEY=value` for secret-looking names, credentials in URLs, private keys) are replaced with `[redacted]` before
@@ -189,7 +230,7 @@ anything is written.
 
 ## Why one JSON file per decision (not JSONL, not SQLite)
 
-Measured on Node 22.16, Windows 11:
+Measured on Node 22.16, Windows 11 (Step 02):
 
 | Requirement | JSONL log | SQLite (`node:sqlite`) | File per decision (chosen) |
 |---|---|---|---|
@@ -205,11 +246,26 @@ With a file per decision, that's one delete. SQLite can do it too, but only with
 module, and more to verify on two operating systems. A file write costs about 1.7 ms here, which is fine for
 the handful of writes a session makes.
 
+### What it costs per hook (Step 08, Ubuntu 24.04 on WSL 2, i9-13900K, Node 22.23, ext4)
+
+Each hook is a fresh `node` process (about 13 ms of that is Node itself). Every hook that needs decisions reads
+the store once: one file per decision. A non-shell tool call (Read, Edit, Grep, ...) reads none. Median of 25 runs:
+
+| Decisions in the store | Prompt | Shell command | Non-shell tool call | SessionStart |
+|---|---|---|---|---|
+| 0 | 33 ms | 31 ms | 23 ms | 24 ms |
+| 300 | 36–38 ms | 35–37 ms | 24 ms | 31 ms |
+| 10,000 | 97–111 ms | 97–110 ms | 24 ms | 103 ms |
+
+Only decisions that apply are injected (about 300 bytes for one web rule), whatever the store's size. Past a few
+thousand decisions an index would be the next step; at the sizes a project plausibly reaches, the scan stays
+small. Method, p95 and the before/after numbers: `evidence/step08/README.md`.
+
 ## Command line
 
 ```bash
 node scripts/nsit.mjs remember --text 'rule' --reason 'why' [--paths 'src/**'] [--expires '{"kind":"date","on":"2027-01-31"}']
-node scripts/nsit.mjs show <id> | list [--proposed | --all] | why [id] | where
+node scripts/nsit.mjs show <id> | list [--proposed | --all] | why [id] | where | doctor
 node scripts/nsit.mjs confirm <id> | reject <id>
 node scripts/nsit.mjs revise <id> --expect-revision N [--text …] [--reason …] [--status retired]
 node scripts/nsit.mjs forget <id>
@@ -218,15 +274,16 @@ node scripts/nsit.mjs guard clear
 ```
 
 `--project DIR` picks the project; otherwise it's `$CLAUDE_PROJECT_DIR`, then the current folder. Exit codes:
-0 ok, 2 invalid, 3 consent missing, 4 revision conflict, 5 not found or forgotten, 6 store busy.
+0 ok, 2 invalid, 3 consent missing, 4 revision conflict, 5 not found or forgotten, 6 store busy, 7 damaged record.
 
 ## Runtime and platforms
 
 | | |
 |---|---|
 | Runtime | Node.js, on `PATH` as `node`. Development runtime: Node 22.16. Minimum supported version not set yet. |
-| Windows 11 | Verified headless (`-p`) with Claude Code 2.1.337 (demo runs: `evidence/step07/`); the interactive terminal is not yet verified. `./try-plugin` and `./check` are bash scripts and need Git Bash. |
-| Ubuntu 24.04 on WSL 2 | Verified headless (`-p`) with Claude Code 2.1.337 on 0.7.1 (demo runs: `evidence/step07-ubuntu/`); interactive terminal and native (non-WSL) Linux not yet verified. Claude uses Bash here, so allow `Bash(...)` entries. |
+| Windows 11 | Verified headless (`-p`) with Claude Code 2.1.337 on 524c7f5/30a624e (demo runs: `evidence/step07/`); not rerun since (0.7.1 and 0.8.0 unverified there); the interactive terminal is not yet verified. `./try-plugin` and `./check` are bash scripts and need Git Bash. |
+| Ubuntu 24.04 on WSL 2 | Verified headless (`-p`) with Claude Code 2.1.337: the six-criterion demo on 0.7.1 (2dcce6f, `evidence/step07-ubuntu/`), the confirmed-lesson fix on 0.8.0 (`evidence/step08/`); the suite passes there. Interactive terminal and native (non-WSL) Linux not yet verified. Claude uses Bash here, so allow `Bash(...)` entries. |
+| Paths | Spaces, Bash quoting and escapes, PowerShell backslashes, a project opened through a symlink, linked worktrees and nested repositories are covered by parser and hook tests (`tests/portability.test.mjs`); real host runs used plain paths only. |
 | macOS | Unverified: no real run yet. |
 | Dependencies | None beyond Node's standard library (no `node:sqlite`). |
 
