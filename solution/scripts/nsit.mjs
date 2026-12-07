@@ -16,6 +16,8 @@
 //   why [id]                                              plain text: rule, reason, scope, advisory/guard, attribution
 //   list --proposed | confirm <id> | reject <id>          inferred lessons: review, activate (advisory), discard
 //   where                                                 which store this folder uses (kind, project id)
+//   doctor                                                hooks seen, store readable/writable, damaged records,
+//                                                         unknown expiry, revoked/lapsed guards; a fix for each
 //
 // Exit codes: 0 ok, 2 usage/invalid, 3 consent missing, 4 revision conflict, 5 not found/forgotten, 6 store busy.
 // Hooks never fail closed: any internal error lets the tool call proceed.
@@ -32,6 +34,7 @@ import { noteFailure, noteSuccess, proposals } from './lib/lessons.mjs';
 import { describe, why as whyText } from './lib/ops.mjs';
 import { evaluate, inForce } from './lib/expiry.mjs';
 import { guardVerdict, consentStatus } from './lib/guard.mjs';
+import { doctor } from './lib/doctor.mjs';
 import { findPackages, packagesInPrompt, packagesInCommand, operationsOf, applicable, recallContext } from './lib/recall.mjs';
 
 // ---------- conversational capture ----------
@@ -201,7 +204,9 @@ async function runHook(event) {
 
   observe(storeDir, event, input);
   if (event === 'UserPromptSubmit') {
-    if (typeof input.prompt === 'string') { ensureProject(storeDir, kind); recordPrompt(storeDir, input.prompt, session); }
+    // An unwritable store cannot record the prompt (so no write from this session can be verified), but recall
+    // below only needs to read it.
+    if (typeof input.prompt === 'string') { try { ensureProject(storeDir, kind); recordPrompt(storeDir, input.prompt, session); } catch { /* see doctor */ } }
     // Scoped recall: a prompt naming a package and an operation gets that package's decisions now, before the
     // first tool call. A prompt naming no package gets only project-wide ones; the rest wait for PreToolUse.
     const all = listDecisions(storeDir);
@@ -263,6 +268,12 @@ async function cli(argv) {
     case 'where': {
       const p = fs.existsSync(path.join(storeDir, 'project.json')) ? ensureProject(storeDir, ident.kind) : null;
       out({ kind: ident.kind, projectId: p?.projectId ?? null, storeDir, decisions: listDecisions(storeDir).length });
+      return 0;
+    }
+    case 'doctor': {
+      let version = null;
+      try { version = JSON.parse(fs.readFileSync(new URL('../.claude-plugin/plugin.json', import.meta.url), 'utf8')).version; } catch { /* unknown */ }
+      out(doctor(ident, { version }));
       return 0;
     }
     case 'remember': {
@@ -350,11 +361,11 @@ async function cli(argv) {
     }
     default: break;
   }
-  console.error('usage: nsit.mjs hook <Event> | remember | show <id> | list [--proposed|--all] | revise | forget <id> | confirm <id> | reject <id> | guard add|clear | why [id] | where');
+  console.error('usage: nsit.mjs hook <Event> | remember | show <id> | list [--proposed|--all] | revise | forget <id> | confirm <id> | reject <id> | guard add|clear | why [id] | where | doctor');
   return 2;
 }
 
-const EXIT = { invalid: 2, 'bad-id': 2, consent: 3, conflict: 4, 'not-found': 5, forgotten: 5, locked: 6 };
+const EXIT = { invalid: 2, 'bad-id': 2, consent: 3, conflict: 4, 'not-found': 5, forgotten: 5, locked: 6, damaged: 7 };
 
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === 'hook') {

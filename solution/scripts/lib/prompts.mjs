@@ -76,6 +76,12 @@ export function recordPrompt(storeDir, prompt, session = '') {
   });
 }
 
+// The fingerprint a quote has in this store (null if empty). Used by forget to scrub the user's words for a decision.
+export function keyOf(storeDir, quote) {
+  const u = normalize(stripCommand(quote));
+  return u ? hash(load(storeDir).salt, u) : null;
+}
+
 // Did the user type this (a full sentence, a run of sentences, or the whole prompt)?
 // `after`: only prompts sent after this ISO time count (used for confirming a proposal).
 // Returns { ts, key } for the matching prompt, or null. `key` identifies the quote for duplicate checks.

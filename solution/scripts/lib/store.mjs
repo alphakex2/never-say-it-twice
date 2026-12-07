@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { redact } from './redact.mjs';
+import { keyOf } from './prompts.mjs';
 
 export class StoreError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -53,28 +54,51 @@ function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
 
+// The lock file holds "<pid> <token>". A lock is stale when its owner is dead (crash, kill, hook timeout) or it is
+// older than staleMs.
+const lockOwner = text => Number(String(text).split(' ')[0]);
+const isStale = (lock, staleMs) => {
+  const owner = lockOwner(fs.readFileSync(lock, 'utf8'));
+  return (owner && !alive(owner)) || Date.now() - fs.statSync(lock).mtimeMs > staleMs;
+};
+
+// Taking over a stale lock is itself serialized by `<lock>.takeover`, and staleness is checked again under it.
+// Without this, two contenders could both judge the same dead lock stale; one removes it and takes the lock, then
+// the other's removal deletes that fresh lock, and both write at once (Step 08: 4 of 30 stress rounds had two
+// winners of one compare-and-swap). The takeover guard is held for microseconds; one left by a process that died
+// inside it is cleared after TAKEOVER_STALE_MS.
+const TAKEOVER_STALE_MS = 2000;
+function takeOverIfStale(lock, staleMs) {
+  const guard = `${lock}.takeover`;
+  try { fs.closeSync(fs.openSync(guard, 'wx')); } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    try { if (Date.now() - fs.statSync(guard).mtimeMs > TAKEOVER_STALE_MS) fs.rmSync(guard, { force: true }); } catch { /* gone */ }
+    return;
+  }
+  try { if (isStale(lock, staleMs)) fs.rmSync(lock, { force: true }); } catch { /* already gone */ } finally { fs.rmSync(guard, { force: true }); }
+}
+
 export function withLock(storeDir, name, fn, { timeoutMs = 3000, staleMs = 10000 } = {}) {
   const lock = path.join(storeDir, 'locks', `${name}.lock`);
   fs.mkdirSync(path.dirname(lock), { recursive: true });
+  const mine = `${process.pid} ${crypto.randomBytes(6).toString('hex')}`;
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     try {
       const fd = fs.openSync(lock, 'wx');
-      fs.writeSync(fd, String(process.pid));
-      fs.closeSync(fd);
+      try { fs.writeSync(fd, mine); } finally { fs.closeSync(fd); }
       break;
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      // A lock whose owner died (crash, kill) or that is older than staleMs is taken over.
-      try {
-        const owner = Number(fs.readFileSync(lock, 'utf8'));
-        if ((owner && !alive(owner)) || Date.now() - fs.statSync(lock).mtimeMs > staleMs) { fs.rmSync(lock, { force: true }); continue; }
-      } catch { continue; }
+      takeOverIfStale(lock, staleMs);
       if (Date.now() > deadline) throw new StoreError('locked', `store is busy (${name}); try again`);
-      sleep(20);
+      sleep(5 + Math.floor(Math.random() * 20));
     }
   }
-  try { return fn(); } finally { fs.rmSync(lock, { force: true }); }
+  try { return fn(); } finally {
+    // Release only our own lock: if it was taken over (we ran past staleMs), the file now belongs to someone else.
+    try { if (fs.readFileSync(lock, 'utf8') === mine) fs.rmSync(lock, { force: true }); } catch { /* already gone */ }
+  }
 }
 
 const decisionsDir = storeDir => path.join(storeDir, 'decisions');
@@ -92,16 +116,48 @@ export function ensureProject(storeDir, kind) {
   });
 }
 
-function readDecision(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+// What is wrong with a decision record, or null if it has the shape every reader relies on. A record that fails
+// is skipped by every lookup (so one damaged file never hides the healthy ones) and reported by `doctor`.
+export function recordProblem(d, id) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return 'not a JSON object';
+  if (d.id !== id) return 'its id does not match its file name';
+  if (!Number.isInteger(d.revision) || d.revision < 1) return 'revision is not a positive whole number';
+  if (!['active', 'proposed', 'retired'].includes(d.status)) return 'status is not active, proposed or retired';
+  if (typeof d.text !== 'string' || typeof d.reason !== 'string') return 'text or reason is missing';
+  if (!d.scope || !Array.isArray(d.scope.paths) || !d.scope.paths.length || !d.scope.paths.every(x => typeof x === 'string')) return 'scope.paths is missing';
+  if (d.scope.operations != null && !Array.isArray(d.scope.operations)) return 'scope.operations is not a list';
+  if (typeof d.createdAt !== 'string') return 'createdAt is missing';
+  if (!Array.isArray(d.history)) return 'history is not a list';
+  for (const k of ['source', 'enforcement', 'expires', 'evidence']) if (d[k] != null && (typeof d[k] !== 'object' || Array.isArray(d[k]))) return `${k} is not an object`;
+  if (d.enforcement?.consent && (typeof d.enforcement.command !== 'string' || !Array.isArray(d.enforcement.scope))) return 'guard consent without a command and scope';
+  return null;
+}
+
+// { decision } or { problem } (unreadable, not JSON, or the wrong shape). Never throws.
+function readRecord(file, id) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return { problem: e.code === 'ENOENT' ? 'missing' : `unreadable (${e.code ?? 'error'})`, code: e.code }; }
+  let d;
+  try { d = JSON.parse(text); } catch { return { problem: 'not valid JSON (torn or hand-edited)' }; }
+  const problem = recordProblem(d, id);
+  return problem ? { problem } : { decision: d };
 }
 
 export function getDecision(storeDir, id) {
   if (!ID_RE.test(id)) throw new StoreError('bad-id', `not a decision id: ${id}`);
   if (fs.existsSync(tombOf(storeDir, id))) throw new StoreError('forgotten', `${id} was forgotten`);
-  const d = readDecision(fileOf(storeDir, id));
-  if (!d) throw new StoreError('not-found', `no decision ${id} in this project`);
-  return d;
+  const r = readRecord(fileOf(storeDir, id), id);
+  if (r.problem === 'missing') throw new StoreError('not-found', `no decision ${id} in this project`);
+  if (r.problem) throw new StoreError('damaged', `${id} is damaged: ${r.problem}. It is skipped everywhere; run \`nsit.mjs doctor\`, then fix the file or \`nsit.mjs forget ${id}\``);
+  return r.decision;
+}
+
+// Every decision file that cannot be used, with why (no payload). For `doctor`.
+export function damagedRecords(storeDir) {
+  let names = [];
+  try { names = fs.readdirSync(decisionsDir(storeDir)); } catch { return []; }
+  return names.filter(n => /^d_[a-z2-7]{10}\.json$/.test(n)).map(n => ({ id: n.slice(0, -5), ...readRecord(path.join(decisionsDir(storeDir), n), n.slice(0, -5)) }))
+    .filter(r => r.problem).map(({ id, problem }) => ({ id, problem }));
 }
 
 // Default: active decisions only. Proposed lessons are never active until the user confirms them.
@@ -111,7 +167,7 @@ export function listDecisions(storeDir, { includeRetired = false, statuses } = {
   try { names = fs.readdirSync(decisionsDir(storeDir)); } catch { return []; }
   return names
     .filter(n => /^d_[a-z2-7]{10}\.json$/.test(n))          // temp files and tombstones are never read
-    .map(n => readDecision(path.join(decisionsDir(storeDir), n)))
+    .map(n => readRecord(path.join(decisionsDir(storeDir), n), n.slice(0, -5)).decision)   // damaged: skipped
     .filter(d => d && want.has(d.status))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
@@ -302,7 +358,10 @@ export function reviseDecision(storeDir, id, expectRevision, changes) {
 
 export function forgetDecision(storeDir, id) {
   return withLock(storeDir, id, () => {
-    const cur = getDecision(storeDir, id); // throws if missing or already forgotten
+    // A damaged record can still be forgotten (its file is removed); its quotes cannot be read, so only the ids are
+    // scrubbed. Missing or already forgotten still throws.
+    let cur;
+    try { cur = getDecision(storeDir, id); } catch (e) { if (e.code !== 'damaged') throw e; cur = { history: [] }; }
     const dir = decisionsDir(storeDir);
     // The decision file holds every revision, so removing it removes the whole history. Stray temp files from
     // an interrupted write could still hold the text: remove those too.
@@ -310,8 +369,11 @@ export function forgetDecision(storeDir, id) {
     writeAtomic(tombOf(storeDir, id), { id, forgottenAt: now() });
     scrubEvents(storeDir, id);
     scrubSessions(storeDir, id);
-    // Every revision's quote hash: a decision revised in conversation carries one per revising message.
-    for (const k of new Set([cur.source?.quoteKey, ...cur.history.map(h => h.source?.quoteKey)].filter(Boolean))) scrubPromptHash(storeDir, k);
+    // Every fingerprint of the user's words for this decision: each revision's quote hash (one per revising message)
+    // and the hash of the reply that confirmed a lesson, recomputed from the stored words.
+    const sources = [cur.source, ...cur.history.map(h => h.source)].filter(Boolean);
+    const keys = new Set(sources.flatMap(s => [s.quoteKey, s.quote && keyOf(storeDir, s.quote), s.confirmQuote && keyOf(storeDir, s.confirmQuote)]).filter(Boolean));
+    if (keys.size) scrubPromptHashes(storeDir, keys);
     return { id, forgotten: true };
   });
 }
@@ -339,23 +401,28 @@ function scrubEvents(storeDir, id) {
 
 // Drop the salted hash of the quoted sentence from prompts.json (see prompts.mjs), so nothing that fingerprints the
 // user's words for this decision stays behind.
-function scrubPromptHash(storeDir, key) {
+// Under the prompts lock, so a prompt recorded at the same moment cannot write the old list (with the hash) back.
+function scrubPromptHashes(storeDir, keys) {
   const f = path.join(storeDir, 'prompts.json');
-  let p;
-  try { p = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
-  if (!Array.isArray(p.entries)) return;
-  for (const e of p.entries) e.hashes = (e.hashes ?? []).filter(h => h !== key);
-  writeAtomic(f, p);
+  withLock(storeDir, 'prompts', () => {
+    let p;
+    try { p = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
+    if (!Array.isArray(p.entries)) return;
+    for (const e of p.entries) e.hashes = (e.hashes ?? []).filter(h => !keys.has(h));
+    writeAtomic(f, p);
+  });
 }
 
 // Drop the id from every session's "already told" list (sessions.json, see recall.mjs).
 function scrubSessions(storeDir, id) {
   const f = path.join(storeDir, 'sessions.json');
-  let all;
-  try { all = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
-  let changed = false;
-  for (const v of Object.values(all)) if (v?.seen && id in v.seen) { delete v.seen[id]; changed = true; }
-  if (changed) writeAtomic(f, all);
+  withLock(storeDir, 'sessions', () => {
+    let all;
+    try { all = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
+    let changed = false;
+    for (const v of Object.values(all)) if (v?.seen && id in v.seen) { delete v.seen[id]; changed = true; }
+    if (changed) writeAtomic(f, all);
+  });
 }
 
 // A proposed lesson becomes active only when the user confirms it; it stays advisory.

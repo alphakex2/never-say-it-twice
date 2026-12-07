@@ -114,6 +114,14 @@ function loadSessions(storeDir) { try { return JSON.parse(fs.readFileSync(sessio
 
 // Calls fn(seen) with the session's map { id: fingerprint } and saves whatever fn changed.
 function withSession(storeDir, session, fn) {
+  try { return withSessionSaved(storeDir, session, fn); } catch (e) {
+    // The store can be read but not written (owned by another user, read-only mount, disk full) or is busy: still
+    // say what applies now. Without session memory it may be said again on the next prompt; `doctor` reports why.
+    if (e?.code && !['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'locked'].includes(e.code)) throw e;
+    return fn({});
+  }
+}
+function withSessionSaved(storeDir, session, fn) {
   return withLock(storeDir, 'sessions', () => {
     const all = loadSessions(storeDir);
     const cutoff = Date.now() - SESSION_MAX_MS;
