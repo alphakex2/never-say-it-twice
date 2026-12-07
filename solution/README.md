@@ -1,6 +1,7 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Status: Step 07.** It has durable, project-scoped
+A Claude Code plugin that gives Claude a project memory. **Version 0.8.0.** Install and demo: the root
+[`README.md`](../README.md). It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
 recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
 and task it is about; it drops a decision whose end condition is met in the current checkout; and it lets you see

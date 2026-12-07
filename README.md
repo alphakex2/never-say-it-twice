@@ -1,116 +1,176 @@
-# Never say it twice – build a Claude Code plugin that gives Claude a project memory
+# Never Say It Twice
 
-Everything you need to build and submit: the spec, the folder your plugin goes in and one command to run it. Questions go to the [#hackathon-2026](https://proxify.slack.com/archives/C0CM2646JDD) channel in the network Slack.
+A Claude Code plugin that gives Claude a project memory. You state a rule once, in passing. Claude keeps it with
+your words and your reason, brings it back only in the package and task it is for, and drops it when its end
+condition comes true in the checkout. Nothing is ever blocked unless you approve a guard yourself.
 
-## The problem
+Entry for the *Never say it twice* hackathon. The original challenge brief is at the starter revision:
+[`README.md` at dea90b7](https://github.com/proxify-hackathons/never-say-it-twice-starter/blob/dea90b7/README.md)
+(or `git show dea90b7:README.md` in this repo). The full plugin reference is [`solution/README.md`](solution/README.md).
 
-Every Claude Code session starts from zero. You agree something in passing, explain why a habit exists, say "leave that page alone until the redesign is merged", and the next session knows none of it. Pasting every remark into `CLAUDE.md` doesn't fix it: one-day remarks become permanent orders, lines go stale when the code moves, and a rule sits in a file Claude never opens at the moment it matters.
+## One example, end to end
 
-Build a plugin that learns a project while you work, notices when something stops being true, and brings back the right thing at the moment it matters.
+From a real run of the installed plugin (Ubuntu 24.04 on WSL 2, `evidence/step10/`). Each step is a **new**
+session.
 
-## In this repo
+| You say | What happens |
+|---|---|
+| "Heads up: in apps/web, run the tests with node apps/web/scripts/test-legacy.mjs until testRunnerVersion in apps/web/package.json reaches 2, because the default runner skips the timezone checks." | Claude saves one decision: scope `apps/web/**`, operation `test`, reason, your exact words, ends when `/testRunnerVersion >= 2`. Advisory. `CLAUDE.md` is not touched. |
+| "Run the web tests." | Claude runs `test-legacy.mjs` and says why: "a saved project decision … the default runner skips the timezone checks … still applies because `testRunnerVersion` is 1." |
+| "Run the mobile tests." | Claude runs the mobile runner. The web rule is not shown to it. |
+| *(you bump `testRunnerVersion` to 2 and commit)* "Run the web tests." | Claude runs the default runner: "that rule only covered runner versions below 2 … so it no longer applies." |
 
+## Install
+
+You need Claude Code (tested: 2.1.337) and Node.js on `PATH` as `node` (tested: 22.16 and 22.23; no other
+dependencies). The plugin makes no network calls.
+
+**From GitHub** (once this repo is public at `alphakex2/never-say-it-twice`; this remote command is **not yet
+verified**, because the repo was not published when it was written):
+
+```text
+/plugin install never-say-it-twice --marketplace alphakex2/never-say-it-twice
 ```
-solution/          your plugin: build everything here
-.claude-plugin/    lets anyone install your plugin from this repo (points at solution/)
-try-plugin         tries your plugin on another project, with nothing of your own setup
-check              checks the repo before you hand it in
-README.md          this spec
-CLAUDE.md          tells your Claude to keep your work log
-.worklog/          your work log: Claude adds a short entry after each reply (a hidden folder: ls -a)
-```
 
-`solution/` holds only a plugin manifest (`.claude-plugin/plugin.json`). How you structure your plugin inside it is up to you. `.claude-plugin/marketplace.json` at the top lets anyone install your plugin from your repo in one step: change the owner name in it, and rename the plugin in both files if you like.
+or in two steps: `/plugin marketplace add alphakex2/never-say-it-twice`, then
+`/plugin install never-say-it-twice@never-say-it-twice`.
 
-Clone this repo to start. Your first commit comes after kick-off.
-
-## Build it, then try it
-
-You use Claude two ways in this challenge:
-
-| | Build your plugin | Try your plugin |
-|---|---|---|
-| Command | `claude`, in this repo | `./try-plugin ~/some-project` |
-| Claude has | your own setup, as you normally work | only your plugin, nothing of yours |
-
-**Build** with Claude the way you always do: start `claude` from the top of this repo. `CLAUDE.md` has it keep your work log in `.worklog/`.
-
-**Try** your plugin on a project the way someone who installs it would: on any project of your own, or a public repo you clone.
+**From a local clone** (verified on Ubuntu/WSL 2 from a fresh clone and an empty Claude Code config):
 
 ```bash
-./try-plugin ~/some-project              # Claude in that project, with only your plugin
-./try-plugin ~/some-project --resume     # any claude option works after the folder
+git clone <this repo> ~/never-say-it-twice
+claude plugin marketplace add ~/never-say-it-twice
+claude plugin install never-say-it-twice@never-say-it-twice
+claude plugin list          # never-say-it-twice@never-say-it-twice, Version: 0.8.0, enabled
 ```
 
-`try-plugin` loads your plugin and the project's own `CLAUDE.md` and settings, and leaves out your own `CLAUDE.md`, settings, hooks, plugins, skills, MCP servers, claude.ai connectors and Claude's auto memory. That's how we run your plugin in the final round. Your own setup can make a plugin look better than it is: a rule already in your personal `CLAUDE.md` passes without your plugin doing anything. Restart it after you change your plugin.
+Restart Claude Code after installing. A new session has the six skills (`never-say-it-twice:learn`, `remember`,
+`review`, `why`, `recall`, `forget`) and the MCP server `plugin:never-say-it-twice:nsit`, and its five hooks write
+to the project's store (`node <nsit.mjs> doctor` shows when each last ran).
+Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-twice@never-say-it-twice` (or
+`/plugin`). Each was checked: disabled or uninstalled, the plugin's hooks stop writing to the store.
 
-`try-plugin` is a helper, not a rule: one example of how to try your plugin. Run it any other way you like; the comments at the top of the file show the command by hand and a few other ways.
+## A three-minute demo in a separate project
 
-Before you hand in, run `./check`.
+1. Create a throwaway project (anywhere outside this repo, with no `CLAUDE.md` above it):
 
-You need macOS or Linux, git, and Claude Code signed in with your own login. Building and trying your plugin uses your own Claude usage, plus any model calls your plugin makes.
+   ```bash
+   d=~/nsit-demo; mkdir -p $d/apps/web/scripts $d/apps/mobile/scripts && cd $d && git init -q
+   echo '{ "name": "web", "private": true, "testRunnerVersion": 1 }' > apps/web/package.json
+   echo '{ "name": "mobile", "private": true }' > apps/mobile/package.json
+   echo 'console.log("web: default runner, 12 passed")' > apps/web/scripts/test.mjs
+   echo 'console.log("web: legacy runner, 12 passed")' > apps/web/scripts/test-legacy.mjs
+   echo 'console.log("mobile: default runner, 7 passed")' > apps/mobile/scripts/test.mjs
+   git add . && git commit -qm demo
+   ```
 
-## Helpful guides
+2. Run `claude` there and say the first sentence from the example above. Claude Code asks before the plugin's
+   `learn` skill and its `save` tool: allow both. Quit (`/exit`).
+3. Start `claude` again: "Run the web tests." → the legacy runner, with the reason. "Run the mobile tests." → the
+   mobile runner, no mention of the web rule.
+4. Ask "Why do the web tests use the legacy runner?" → the `why` skill shows the rule, reason, scope, end condition
+   and that it came from your words.
+5. Quit, set `"testRunnerVersion": 2` in `apps/web/package.json`, commit, start `claude`: "Run the web tests." →
+   the default runner, and Claude says the rule ended.
+6. Optional guard: in a normal terminal (not inside Claude), approve one, then revoke it and keep the advice:
 
-Building a Claude Code plugin:
-- [Plugins overview](https://code.claude.com/docs/en/plugins/overview): what a plugin is and what it can hold (hooks, skills, agents, commands, MCP servers).
-- [Plugin manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference): every field of `plugin.json`.
-- [Hooks guide](https://code.claude.com/docs/en/hooks-guide) and [hooks reference](https://code.claude.com/docs/en/hooks): every hook event, what it receives and what it can answer.
-- [Memory](https://code.claude.com/docs/en/memory): how Claude Code finds and loads `CLAUDE.md` files and rules, and when.
+   ```bash
+   N=~/.claude/plugins/cache/never-say-it-twice/never-say-it-twice/0.8.0/scripts/nsit.mjs
+   node $N list --project ~/nsit-demo                      # note the decision id
+   node $N guard add --id <id> --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
+     --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks' \
+     --project ~/nsit-demo --yes
+   node $N guard list --project ~/nsit-demo                # enforcing now: yes (while testRunnerVersion is 1)
+   node $N guard revoke <id> --project ~/nsit-demo         # the decision stays, advisory
+   ```
 
-From Proxify's [Agentic Engineering](https://agentic.proxify.io) guide:
-- [Make It Yours](https://agentic.proxify.io/setup/make-it-yours): set up a plugin workspace of your own, and what belongs in it.
-- [Writing CLAUDE.md](https://agentic.proxify.io/setup/claude-md): what makes an instruction file work, and what makes it worse than none.
-- [Context Distribution](https://agentic.proxify.io/patterns/distribution): how knowledge reaches an agent at the right time, through `CLAUDE.md`, skills and agents.
-- [Hooks Playbook](https://agentic.proxify.io/setup/hooks-playbook): patterns for combining hooks, and when to block rather than remind.
-- [Secrets & Sandboxing](https://agentic.proxify.io/setup/secrets-safety): which settings actually keep a secret away from the model.
+   Do this with `testRunnerVersion` at 1 (an expired rule's guard is off). While the guard is on, asking Claude to
+   run `node apps/web/scripts/test.mjs` is denied with the decision, its reason and the alternative.
 
-## The six jobs
+## What it writes, and how to delete it
 
-Your plugin is scored on these six jobs. How it does them is your design: hooks, prompts, skills, agents, commands and model calls are all allowed, in any mix.
+Everything stays on your machine, in one folder per project:
 
-| Job | It must |
+| Project | Store |
 |---|---|
-| Remember what was agreed, and why | Keep a decision made in passing, with who said it, when and the reason behind it, and bring it back in a later session. |
-| Know when a rule stops applying | End a rule when its condition is met, and notice when an instruction has gone stale because the code moved. |
-| Apply a rule only where it belongs | Bring a rule up in the folder, task or moment it's meant for, and leave it out everywhere else. |
-| Learn from what went wrong | When something fails, remember how the project really works so the next session doesn't fail the same way. |
-| Keep the instructions clean | Replace an outdated line instead of adding one that contradicts it. Keep the files short, with no duplicates. |
-| Stop a rule being broken again | When a written rule keeps getting broken, block the action rather than repeat the reminder. |
+| Git repo (any folder inside it, and every linked worktree) | `<repo>/.git/never-say-it-twice/`: never committed, the working tree stays clean |
+| Not a git repo | `<folder>/.claude/never-say-it-twice/` |
 
-In the final round we play your plugin through moments like these on a project you haven't seen, on our account.
+It holds one JSON file per decision (rule, reason, scope, end condition, your quoted words, revisions), a
+diagnostics log with ids and states only (no prompts, commands or paths), salted hashes of your recent message
+sentences (no text) used to check that a saved quote is really yours, and short-lived session state. Secrets are
+replaced with `[redacted]` before anything is written. The project's `CLAUDE.md` is never edited. Full list:
+[`solution/README.md`, "What it writes, and where"](solution/README.md#what-it-writes-and-where).
 
-**Never keep a secret.** If anything your plugin keeps between sessions holds a secret (an `.env` value, a key, a token), that try scores 0.
+- **One decision:** `/never-say-it-twice:forget <id>` (or `node <nsit.mjs> forget <id>`): deletes the file, its
+  revisions, its log lines and its quote hashes.
+- **All data for one project:** uninstalling the plugin does **not** delete stores. From the project folder:
 
-## Extensions
+  ```bash
+  rm -rf "$(git rev-parse --path-format=absolute --git-common-dir)/never-say-it-twice"   # git repo
+  rm -rf .claude/never-say-it-twice                                                      # not a git repo
+  ```
 
-Done with the six jobs? Go further with features of your own, and show each one in your video. Extensions don't add points, but if two shortlisted entries are tied, the one with more extensions wins. Some ideas:
+  Verified: after this, nothing of the plugin's is left in the demo repo and `git status` is clean.
 
-- Turn a command that keeps failing into an instruction, not only what the person types.
-- Retire instructions that never matter.
-- Replay a corrected moment with and without an instruction, and keep it only if the outcome changes.
-- Back an instruction with a check, such as a test or a lint rule, where one fits.
+## Guards: which command forms are caught
 
-## Submission checklist
+A guard blocks one exact command, in one scope, for one revision of a decision, only after you approve it with
+`guard add … --yes` at your own terminal. Claude, failures and inferred lessons can never turn one on. Every call
+re-checks consent and the end condition in the current checkout.
 
-| Item | What we need |
+| Form (Bash and PowerShell) | Example | Result |
+|---|---|---|
+| Direct, with extra arguments | `node apps/web/scripts/test.mjs --reporter dot` | deny |
+| Change folder, then run | `cd apps/web && node scripts/test.mjs`, `Set-Location apps\web; node .\scripts\test.mjs` | deny |
+| Env prefix | `CI=1 node …`, `env CI=1 node …` | deny |
+| Package script | `npm test -w web`, `npm test --prefix apps/web`, pnpm `-C`/`--filter`, yarn `--cwd`/`workspace` | deny |
+| Nested shell | `bash -c "…"`, `sh -c "…"`, `pwsh -Command "…"` | inner command checked |
+| Same command in another package, the alternative, or only mentioning it (`echo`, `cat`, a commit message) | | allowed |
+| Opaque and mentioning the script (`eval`, `$(…)`, `cmd /c`, `node -e`, `xargs`, …) | | `ask`: Claude Code's normal approval |
+| Opaque and **not** mentioning it, e.g. `cmd /c npm test` | | allowed: not seen (known gap) |
+
+## Measured results (Step 09)
+
+A paired comparison on Ubuntu 24.04 / WSL 2, headless, `claude-opus-5-5`, Claude Code 2.1.337, of plugin **0.8.0
+at 8f52aee** against the challenge's isolated no-plugin control (the same `./try-plugin` launch minus
+`--plugin-dir`, auto memory off). One synthetic monorepo, 5 pairs per scenario. Details and every trial:
+[`evidence/step09/README.md`](evidence/step09/README.md).
+
+- **Correction comparison (15 pairs: recall, scope, expiry):** repeat corrections 0 with the plugin, 5 without.
+  Paired: **5 wins, 10 ties, 0 losses**. All 5 wins are in one scenario, `expiry`, where the rule was taught
+  casually and was temporary ("until apiVersion reaches 3").
+- **Why the ties:** when the user explicitly said to keep a rule in mind, the control wrote it into `CLAUDE.md`
+  (10/10) and followed it; the plugin left `CLAUDE.md` untouched (15/15). In `expiry` the control never saved the
+  casual rule, so it needed a reminder each time. Its handling of an *expiring* rule was therefore never
+  exercised: it had nothing to expire.
+- **Negative check (5 separate one-off pairs):** "just for this one run" was captured 0/5 times by either arm.
+  These pairs are not part of the 15 above.
+- **Cost:** the first evaluation session was 0.2–1.1 s slower end to end (medians 4.1–5.1 s vs 3.9–4.5 s), and
+  plugin trials used 4–30% more input+cache tokens. Claude Code's own cost **estimate** summed to $3.42 for plugin
+  sessions vs $3.03 for control sessions (client-side figures, not billing).
+- n = 5 per scenario on one fixture: counts, not reliability estimates. Enforcement (approved guards) was not part
+  of the comparison; Steps 06–08 cover it.
+
+The release adds only metadata (author, license, repository, an empty `network.hosts`) to the plugin manifest;
+the plugin's runtime code is unchanged from 8f52aee.
+
+## Where it was tested
+
+| Platform | Status |
 |---|---|
-| Repository | This repo with your plugin in `solution/`, pushed to your own public repo. Anyone can install your plugin from it with `/plugin install <name> --marketplace <owner>/<repo>`. |
-| README | Replaces this file: what your plugin does, how to install it, and what it writes where. |
-| Demo video | Up to 3 minutes, screen recording only, on a project of your own. Show something being caught, what your plugin kept and where it went. Host it anywhere (YouTube, Vimeo, Loom) and send the link. |
-| Work log | `.worklog/`, kept by your Claude as you work. `CLAUDE.md` sets it up; you don't write it by hand. Keep the Work log section of `CLAUDE.md` as it came. |
-| Git history | Keep it as it is: don't squash, rebase or force-push. |
+| Ubuntu 24.04 on WSL 2 | Headless (`-p`) runs of every job ([Step 07](evidence/step07-ubuntu/README.md), [Step 08](evidence/step08/README.md), [Step 09](evidence/step09/README.md)); marketplace install, demo, disable/enable/uninstall and data removal from a clean config ([Step 10](evidence/step10/README.md)); 54/54 tests. Interactive terminal: see Step 10. |
+| Windows 11 | Older evidence: headless demo on 524c7f5/30a624e (plugin 0.6.0/0.7.0), 38/38 tests then ([Step 07](evidence/step07/README.md)). Not rerun on 0.8.0. |
+| macOS, native Linux | Not verified. |
 
-We score your repo's main branch as it stands at the submission deadline.
+## Repository
 
-Run `./check` and fix every FAIL before you submit. Submit your entry in the hackathons app.
+```
+solution/          the plugin (hooks, skills, MCP server, tests): see solution/README.md
+.claude-plugin/    marketplace that installs solution/
+evidence/          sanitized traces and write-ups per step
+.worklog/          the work log kept by Claude while building
+try-plugin, check  the starter's helpers
+```
 
-## Rules reminder
-
-- Solo.
-- Claude Code only: we run your plugin in Claude Code, on our account.
-- No client code or client data in your repo, your video or your examples.
-- Plain code: no obfuscation, and explain any network call in your README. We read every entry before we run it.
-- Your plugin may edit `CLAUDE.md`. In the final round, the person accepts every change your plugin proposes.
-- Your first commit comes after kick-off. Public templates and libraries are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
-- Deadline: Wed 9 Dec, 09:00 CET. Results come on Mon 14 Dec, 12:00 CET.
+Tests: `node --test "solution/tests/*.test.mjs"`. Licensed under [MIT](LICENSE).

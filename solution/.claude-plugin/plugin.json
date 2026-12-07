@@ -2,5 +2,18 @@
   "name": "never-say-it-twice",
   "version": "0.8.0",
   "description": "Gives Claude a project memory: remembers what was agreed and why, scopes rules, learns from failures, and guards rules that keep being broken.",
-  "keywords": ["memory", "rules", "hooks", "claude-md"]
+  "author": {
+    "name": "Kennedy Mutua"
+  },
+  "repository": "https://github.com/alphakex2/never-say-it-twice",
+  "license": "MIT",
+  "network": {
+    "hosts": []
+  },
+  "keywords": [
+    "memory",
+    "rules",
+    "hooks",
+    "claude-md"
+  ]
 }

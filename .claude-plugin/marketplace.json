@@ -1,11 +1,12 @@
 {
   "name": "never-say-it-twice",
-  "owner": { "name": "Your name" },
+  "owner": { "name": "Kennedy Mutua" },
+  "description": "Never Say It Twice: a project memory for Claude Code.",
   "plugins": [
     {
       "name": "never-say-it-twice",
       "source": "./solution",
-      "description": "My entry for the Never say it twice challenge."
+      "description": "Remembers rules agreed in passing, applies them only in the package they are for, retires them when their end condition is met, and guards a command only with your consent."
     }
   ]
 }
