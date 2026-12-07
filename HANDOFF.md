@@ -1,7 +1,7 @@
 # Build handoff (for a fresh build chat)
 
-Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
-plugin docs are `solution/README.md`.
+Author notes, not part of the plugin. Since Step 10 the root `README.md` is the submission README (the brief is at
+dea90b7). The plugin docs are `solution/README.md`.
 
 ## Where things stand (after Step 09)
 
@@ -80,8 +80,7 @@ plugin docs are `solution/README.md`.
 
 ## Open
 
-- Marketplace owner is still `"Your name"` (the user will supply it).
-- macOS unverified; minimum Node version not set; no license chosen.
+- macOS unverified; minimum Node version not set.
 - The interactive terminal path hasn't been watched yet (the permission prompts for `save` / `confirm` there).
 - Active decisions aren't yet injected into context by scope (SessionStart gives counts only). Recall by scope,
   and expiry, are next.
@@ -152,15 +151,28 @@ plus one pilot pair kept apart.
 
 Read `CLAUDE.md` (work log rules), this file, then `evidence/step09/README.md`. Build in `solution/` with plain
 `claude` in this repo; try with `./try-plugin <folder>`; check with `node --test "solution/tests/*.test.mjs"`,
-`claude plugin validate solution`, `./check` (known: FAIL root README until hand-in; WARN two older work-log
-entries, which must not be edited). Trial targets live outside the repo (`~/nsit-trials`). Commits stay local.
+`claude plugin validate solution`, `./check` (known: WARN two older work-log entries, which must not be edited). Trial targets live outside the repo (`~/nsit-trials`). Commits stay local.
 
-## Next: Step 10
+## Step 10: release candidate (done)
 
-Not started. Open: an approved-guard (enforcement) comparison; a control without Edit/Write; a control that wrote
-an expiring rule into CLAUDE.md; more pairs and a real project; the interactive terminal run (and its permission
-prompts for `save`, `revise`, `confirm`), macOS, rerunning the suite and the demo on Windows at 0.8.0, real host
-runs with spaces/symlinks/worktrees, an index if stores grow past a few thousand decisions, marketplace owner,
-minimum Node version, license, the hand-in root README (./check FAIL until then). From Step 06: opaque forms that
+See `evidence/step10/README.md`. Release commit 18d3d73: submission README, MIT `LICENSE`, marketplace owner and
+plugin author "Kennedy Mutua", repository `alphakex2/never-say-it-twice`, empty `network.hosts`. Runtime code
+unchanged from 8f52aee (still 0.8.0), so Step 09 stays attributed to 8f52aee.
+- Installed through the repo marketplace from a fresh clone into an empty `CLAUDE_CONFIG_DIR`: plugin, 6 skills,
+  `nsit` MCP server and hooks found; teach, web recall, mobile scope, guard deny, revoke keeps advice, expiry all
+  passed; disable/enable/uninstall checked; documented `rm -rf` data removal checked. Remote GitHub install unverified.
+- Interactive TTY (tmux-driven, not watched by a person, `--permission-mode default`): only `save` prompts when
+  teaching (`learn` loads without a prompt); `recall` skill prompts; denial shows in the UI.
+- Gap left: the denial names `nsit.mjs guard revoke <id>` without the installed path.
+- `./check`: no FAIL; WARN on two older log entries (step01 has a real Windows user-folder name in a path; step07's
+  `C:\Users\x` is a placeholder). Not edited (work-log rules); owner decides before publishing.
+
+## Still open after Step 10
+
+Open: an approved-guard (enforcement) comparison; a control without Edit/Write; a control that wrote
+an expiring rule into CLAUDE.md; more pairs and a real project; an interactive run watched by a person (the permission
+prompts for `revise` and `confirm` not yet seen), macOS, rerunning the suite and the demo on Windows at 0.8.0, real host
+runs with spaces/symlinks/worktrees, an index if stores grow past a few thousand decisions, minimum Node version, plugin icon (directory only), the
+full path in the guard denial's revoke hint. From Step 06: opaque forms that
 don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry deferred; with a package's
 package.json missing, that package isn't detected for recall either.

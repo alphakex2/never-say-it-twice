@@ -64,12 +64,13 @@ Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-
    git add . && git commit -qm demo
    ```
 
-2. Run `claude` there and say the first sentence from the example above. Claude Code asks before the plugin's
-   `learn` skill and its `save` tool: allow both. Quit (`/exit`).
+2. Run `claude` there, trust the folder, and say the first sentence from the example above. Claude Code asks
+   before the plugin's `save` tool and shows what will be stored: allow it. Quit (`/exit`).
 3. Start `claude` again: "Run the web tests." → the legacy runner, with the reason. "Run the mobile tests." → the
    mobile runner, no mention of the web rule.
-4. Ask "Why do the web tests use the legacy runner?" → the `why` skill shows the rule, reason, scope, end condition
-   and that it came from your words.
+4. Ask "Why do the web tests have to use the legacy runner?" → the reason, scope and end condition, and that it
+   still applies. "Show me who made that decision and when." → after you allow the plugin's `recall` skill: by
+   you, your quoted words, the date.
 5. Quit, set `"testRunnerVersion": 2` in `apps/web/package.json`, commit, start `claude`: "Run the web tests." →
    the default runner, and Claude says the rule ended.
 6. Optional guard: in a normal terminal (not inside Claude), approve one, then revoke it and keep the advice:
@@ -159,7 +160,7 @@ the plugin's runtime code is unchanged from 8f52aee.
 
 | Platform | Status |
 |---|---|
-| Ubuntu 24.04 on WSL 2 | Headless (`-p`) runs of every job ([Step 07](evidence/step07-ubuntu/README.md), [Step 08](evidence/step08/README.md), [Step 09](evidence/step09/README.md)); marketplace install, demo, disable/enable/uninstall and data removal from a clean config ([Step 10](evidence/step10/README.md)); 54/54 tests. Interactive terminal: see Step 10. |
+| Ubuntu 24.04 on WSL 2 | Headless (`-p`) runs of every job ([Step 07](evidence/step07-ubuntu/README.md), [Step 08](evidence/step08/README.md), [Step 09](evidence/step09/README.md)); marketplace install, demo, disable/enable/uninstall and data removal from a clean config ([Step 10](evidence/step10/README.md)); 54/54 tests. Interactive terminal: teach, why, guard deny and revoke-keeps-advice in a real TTY driven through tmux, not yet watched by a person ([Step 10](evidence/step10/README.md)). |
 | Windows 11 | Older evidence: headless demo on 524c7f5/30a624e (plugin 0.6.0/0.7.0), 38/38 tests then ([Step 07](evidence/step07/README.md)). Not rerun on 0.8.0. |
 | macOS, native Linux | Not verified. |
 
