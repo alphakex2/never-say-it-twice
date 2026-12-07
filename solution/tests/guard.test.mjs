@@ -161,3 +161,17 @@ test('marker cases against an approved guard: missing file, missing field, strin
     .filter(e => e.event === 'PreToolUse').map(e => `${e.decision}/${e.validity ?? ''}/${e.action ?? ''}`);
   assert.deepEqual(ev, ['deny/valid/', 'pass/unknown/guard-suspended', 'pass/unknown/guard-suspended', 'pass/unknown/guard-suspended', 'pass/expired/guard-expired', 'deny/valid/']);
 });
+
+test('PowerShell backslash paths resolve the same on every host (Linux included)', () => {
+  // Regression (Step 07 on Ubuntu/WSL 2): Node's path module splits on \ only on Windows, so on Linux
+  // `Set-Location apps\web` and `node .\scripts\test.mjs` were read as one odd file name and never denied.
+  const p = monorepo();
+  const scriptOf = (command, shell) => invocations(command, { shell, projectDir: p }).filter(x => x.kind === 'node').map(x => x.script);
+  assert.deepEqual(scriptOf(String.raw`Set-Location apps\web; node .\scripts\test.mjs`, 'powershell'), ['apps/web/scripts/test.mjs']);
+  assert.deepEqual(scriptOf(String.raw`node apps\web\scripts\test.mjs`, 'powershell'), ['apps/web/scripts/test.mjs']);
+  assert.deepEqual(invocations(String.raw`npm test --prefix apps\web`, { shell: 'powershell', projectDir: p })[0].cwd, 'apps/web');
+  addGuard(p);
+  assert.equal(decisionOf(pre(p, String.raw`Set-Location apps\web; node .\scripts\test.mjs`)), 'deny');
+  assert.equal(decisionOf(pre(p, String.raw`npm test --prefix apps\web`)), 'deny');
+  assert.equal(decisionOf(pre(p, String.raw`node apps\mobile\scripts\test.mjs`)), 'none');
+});

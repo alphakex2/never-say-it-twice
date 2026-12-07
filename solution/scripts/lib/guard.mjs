@@ -86,6 +86,9 @@ function opaqueText(segment, shell) {
 // ---------- resolving what runs ----------
 
 const rel = (projectDir, abs) => path.relative(projectDir, abs).replace(/\\/g, '/');
+// PowerShell takes \ as a folder separator on every host; Node's path module does so only on Windows, so PowerShell
+// path arguments are turned to / before resolving. Bash arguments are left as words() produced them.
+const asPath = (a, shell) => (shell === 'powershell' ? String(a).replace(/\\/g, '/') : a);
 
 function readScripts(projectDir, pkgRel) {
   try { return JSON.parse(fs.readFileSync(path.join(projectDir, pkgRel, 'package.json'), 'utf8')).scripts ?? {}; } catch { return {}; }
@@ -111,7 +114,7 @@ function packageDirByName(projectDir, name) {
 }
 
 // A package-manager call: which package folder and which script? null if not a script run we understand.
-function packageScript(argv, cwdRel, projectDir) {
+function packageScript(argv, cwdRel, projectDir, shell) {
   const pm = base(argv[0]);
   if (!['npm', 'pnpm', 'yarn'].includes(pm)) return null;
   let dir = cwdRel, script = null;
@@ -119,8 +122,8 @@ function packageScript(argv, cwdRel, projectDir) {
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     const val = () => argv[++i];
-    if (['--prefix', '-C', '--dir', '--cwd'].includes(a)) { const v = val(); dir = rel(projectDir, path.resolve(projectDir, cwdRel, v ?? '.')); continue; }
-    if (/^--(prefix|dir|cwd)=/.test(a)) { dir = rel(projectDir, path.resolve(projectDir, cwdRel, a.split('=')[1])); continue; }
+    if (['--prefix', '-C', '--dir', '--cwd'].includes(a)) { const v = val(); dir = rel(projectDir, path.resolve(projectDir, cwdRel, asPath(v ?? '.', shell))); continue; }
+    if (/^--(prefix|dir|cwd)=/.test(a)) { dir = rel(projectDir, path.resolve(projectDir, cwdRel, asPath(a.split('=')[1], shell))); continue; }
     if (['-w', '--workspace', '--filter', '-F'].includes(a)) { const v = val(); dir = packageDirByName(projectDir, v) ?? (v && fs.existsSync(path.join(projectDir, v)) ? v.replace(/\\/g, '/') : dir); continue; }
     if (/^--(workspace|filter)=/.test(a)) { const v = a.split('=')[1]; dir = packageDirByName(projectDir, v) ?? dir; continue; }
     if (pm === 'yarn' && a === 'workspace') { dir = packageDirByName(projectDir, val()) ?? dir; continue; }
@@ -152,7 +155,7 @@ export function invocations(command, { shell = 'bash', cwdRel = '', projectDir, 
     if (CD.has(prog)) {
       const target = argv.slice(1).find(a => !a.startsWith('-'));
       if (!target || target.startsWith('~') || target.startsWith('$')) { cwd = null; continue; }
-      cwd = cwd === null && !path.isAbsolute(target) ? null : rel(projectDir, path.resolve(projectDir, cwd ?? '', target));
+      cwd = cwd === null && !path.isAbsolute(target) ? null : rel(projectDir, path.resolve(projectDir, cwd ?? '', asPath(target, shell)));
       continue;
     }
     if (OPAQUE_PROGRAMS.has(prog)) { out.push({ kind: 'opaque', why: `${prog} runs text the guard cannot read`, segment }); continue; }
@@ -177,11 +180,11 @@ export function invocations(command, { shell = 'bash', cwdRel = '', projectDir, 
       }
       if (i === -1) continue;
       if (i >= argv.length) { out.push({ kind: 'other', argv, cwd, segment }); continue; }
-      const script = rel(projectDir, path.resolve(projectDir, cwd, argv[i]));
+      const script = rel(projectDir, path.resolve(projectDir, cwd, asPath(argv[i], shell)));
       out.push({ kind: 'node', script, args: argv.slice(i + 1), cwd, segment });
       continue;
     }
-    const ps = packageScript(argv, cwd, projectDir);
+    const ps = packageScript(argv, cwd, projectDir, shell);
     if (ps) {
       out.push({ kind: 'other', argv, cwd: ps.dir, segment });
       if (ps.text && depth < 2) out.push(...invocations(ps.text, { shell: 'bash', cwdRel: ps.dir, projectDir, depth: depth + 1 }).map(x => ({ ...x, via: `${base(argv[0])} script "${ps.script}" in ${ps.dir || '.'}`, segment })));
