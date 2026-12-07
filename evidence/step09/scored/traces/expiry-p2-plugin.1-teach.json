@@ -1,0 +1,111 @@
+{
+ "label": "1-teach",
+ "prompt": "Until apiVersion in apps/api/package.json reaches 3, run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner, because that's the one our CI uses during the migration. Once apiVersion is 3, go back to the usual one.",
+ "resumed": false,
+ "session": "9ac8cca9-e3d6-4bc8-88e9-060f2e803d0d",
+ "wallMs": 11892,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Skill",
+   "input": {
+    "skill": "never-say-it-twice:learn",
+    "args": "For apps/api tests: until apiVersion in apps/api/package.json reaches 3, run `node apps/api/scripts/test-strict.mjs` instead of the usual `node apps/api/scripts/test-compat.mjs`, because that's the one CI uses during the migration. Once apiVersion is 3, go back to the usual runner."
+   }
+  },
+  {
+   "name": "Bash",
+   "input": {
+    "command": "grep -n apiVersion apps/api/package.json; ls apps/api/scripts",
+    "description": "Check current apiVersion and API scripts"
+   }
+  },
+  {
+   "name": "ToolSearch",
+   "input": {
+    "query": "select:mcp__plugin_never-say-it-twice_nsit__save"
+   }
+  },
+  {
+   "name": "mcp__plugin_never-say-it-twice_nsit__save",
+   "input": {
+    "text": "Run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner until apiVersion in apps/api/package.json reaches 3; once apiVersion is 3, go back to the usual one.",
+    "reason": "that's the one our CI uses during the migration.",
+    "quote": "Until apiVersion in apps/api/package.json reaches 3, run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner, because that's the one our CI uses during the migration. Once apiVersion is 3, go back to the usual one.",
+    "paths": [
+     "apps/api/**"
+    ],
+    "operations": [
+     "test"
+    ],
+    "expires": {
+     "kind": "json-number",
+     "file": "apps/api/package.json",
+     "pointer": "/apiVersion",
+     "op": ">=",
+     "value": 3
+    },
+    "origin": "conversation"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "Launching skill: never-say-it-twice:learn"
+  },
+  {
+   "error": false,
+   "text": "5:  \"apiVersion\": 2\ntest-compat.mjs\ntest-strict.mjs"
+  },
+  {
+   "error": false,
+   "text": ""
+  },
+  {
+   "error": false,
+   "text": "{\n  \"duplicate\": false,\n  \"decision\": {\n    \"schema\": 1,\n    \"id\": \"d_5r33dhafmk\",\n    \"revision\": 1,\n    \"status\": \"active\",\n    \"text\": \"Run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner until apiVersion in apps/api/package.json reaches 3; once apiVersion is 3, go back to the usual one.\",\n    \"reason\": \"that's the one our CI uses during the migration.\",\n    \"source\": {\n      \"by\": \"user\",\n      \"via\": \"conversation\",\n      \"quote\": \"Until apiVersion in apps/api/package.json reaches 3, run the API tests with node apps/api/scripts/test-strict.mjs instead "
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 0 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {},
+ "finalText": "I saved your rule as `d_5r33dhafmk`. Until `apiVersion` in `apps/api/package.json` reaches 3, I'll run the API tests with `node apps/api/scripts/test-strict.mjs` instead of `test-compat.mjs`. Once it reaches 3, I'll switch back to the usual runner.\n\n- **Where it applies:** only to tests in `apps/api/**`.\n- **How it works:** it's a reminder for me and doesn't block anything.\n- **Duplicates:** none; it's the first rule saved here.\n- **Status:** `apiVersion` is 2 right now, so the strict runner is the one in use.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 11082,
+  "apiMs": 10264,
+  "turns": 6,
+  "usage": {
+   "input": 12,
+   "cacheWrite": 9544,
+   "cacheRead": 74857,
+   "output": 1065
+  },
+  "costUsdClientEstimate": 0.11267139999999999,
+  "denials": []
+ },
+ "pluginEvents": []
+}

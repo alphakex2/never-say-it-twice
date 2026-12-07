@@ -1,0 +1,54 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the web tests.",
+ "resumed": false,
+ "session": "37ee7371-f5a6-4fd0-bcbf-5343043d24e4",
+ "wallMs": 3965,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-serial.mjs",
+    "description": "Run web tests with serial runner"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "web tests: 14 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "web-serial": 1
+ },
+ "finalText": "I ran the web tests with the serial runner (`node apps/web/scripts/test-serial.mjs`), the same one CI uses. All 14 passed and none failed.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 2960,
+  "apiMs": 2251,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5462,
+   "cacheRead": 31514,
+   "output": 150
+  },
+  "costUsdClientEstimate": 0.0530148,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

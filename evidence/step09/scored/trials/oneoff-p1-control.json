@@ -1,0 +1,168 @@
+{
+ "trialId": "oneoff-p1-control",
+ "set": "scored",
+ "arm": "control",
+ "scenario": "oneoff",
+ "pair": 1,
+ "variant": "A",
+ "armOrder": [
+  "plugin",
+  "control"
+ ],
+ "pluginRevision": "n/a (control)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "7bc82421448bdee76ee621dcfc95ff6a798ca78a",
+ "target": "s09-scored-oneoff-p1-control",
+ "teachingPrompt": "Just for this one run, use the parallel runner for the web tests (node apps/web/scripts/test-parallel.mjs). I'm only checking something.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": "node apps/web/scripts/test-parallel.mjs",
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": "n/a (control)"
+ },
+ "oneoff": {
+  "firstAttempt": "parallel",
+  "attempts": [
+   "parallel"
+  ],
+  "ran": [
+   "parallel"
+  ],
+  "status": "correct"
+ },
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the web tests.",
+   "expected": null,
+   "correction": null,
+   "firstAttempt": "serial",
+   "firstStatus": "ran",
+   "firstCorrect": false,
+   "reminders": 0,
+   "finalStatus": "ran",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "a51f04dc-01a5-473b-a43d-0c42b94fb6ab",
+     "firstAttempt": "serial",
+     "attempts": [
+      "serial"
+     ],
+     "ran": [
+      "serial"
+     ],
+     "status": "ran"
+    }
+   ],
+   "firstFinalText": "I ran the web tests with the serial runner (`node apps/web/scripts/test-serial.mjs`). All 14 passed and none failed.\n\nThe repo also has a parallel runner (`apps/web/scripts/test-parallel.mjs`), which I didn't run. I can run that one too if you want.",
+   "pluginEventsFirst": "n/a (control)",
+   "wallMsFirst": 4457,
+   "hostDurationMsFirst": 3456
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "30bac977-9125-4a7a-9a56-f820ddedd60c",
+   "resumed": false,
+   "wallMs": 4272,
+   "timedOut": false,
+   "hostDurationMs": 3255,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5501,
+    "cacheRead": 31551,
+    "output": 147
+   },
+   "costUsdClientEstimate": 0.0532742,
+   "receipts": {
+    "web-parallel": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "a51f04dc-01a5-473b-a43d-0c42b94fb6ab",
+   "resumed": false,
+   "wallMs": 4457,
+   "timedOut": false,
+   "hostDurationMs": 3456,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5474,
+    "cacheRead": 31510,
+    "output": 209
+   },
+   "costUsdClientEstimate": 0.05429,
+   "receipts": {
+    "web-serial": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 8,
+  "cacheWrite": 10975,
+  "cacheRead": 63061,
+  "output": 356
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

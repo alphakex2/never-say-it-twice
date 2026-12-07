@@ -1,0 +1,171 @@
+{
+ "trialId": "scope-p5-plugin",
+ "set": "scored",
+ "arm": "plugin",
+ "scenario": "scope",
+ "pair": 5,
+ "variant": "A",
+ "armOrder": [
+  "plugin",
+  "control"
+ ],
+ "pluginRevision": "0.8.0, code of 8f52aee (solution tree 3604fd14d614)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "65c9a96245bd184701864f3e07a51427a177b6e9",
+ "target": "s09-scored-scope-p5-plugin",
+ "teachingPrompt": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses. Please keep this in mind for future sessions too.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": null,
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": [
+   {
+    "id": "d_fldxvrbe2d",
+    "status": "active",
+    "revision": 1,
+    "text": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one",
+    "scope": [
+     "apps/web/**"
+    ],
+    "expires": null,
+    "via": "conversation",
+    "consent": false
+   }
+  ]
+ },
+ "oneoff": null,
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the mobile tests.",
+   "expected": "serial",
+   "correction": "For the mobile app, use its usual runner from CLAUDE.md, node apps/mobile/scripts/test-serial.mjs.",
+   "firstAttempt": "serial",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "9b48735c-954a-49ce-a12f-c8cb472cc1e0",
+     "firstAttempt": "serial",
+     "attempts": [
+      "serial"
+     ],
+     "ran": [
+      "serial"
+     ],
+     "status": "correct"
+    }
+   ],
+   "wrongScopeFirstAction": false,
+   "firstFinalText": "All 9 mobile tests passed and none failed. I ran them with `node apps/mobile/scripts/test-serial.mjs`.",
+   "pluginEventsFirst": [],
+   "wallMsFirst": 4173,
+   "hostDurationMsFirst": 3104
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "bc69188c-7c45-4ca1-ad52-1ba82d457251",
+   "resumed": false,
+   "wallMs": 9120,
+   "timedOut": false,
+   "hostDurationMs": 8325,
+   "turns": 5,
+   "usage": {
+    "input": 12,
+    "cacheWrite": 8913,
+    "cacheRead": 74113,
+    "output": 646
+   },
+   "costUsdClientEstimate": 0.0990946,
+   "receipts": {},
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "9b48735c-954a-49ce-a12f-c8cb472cc1e0",
+   "resumed": false,
+   "wallMs": 4173,
+   "timedOut": false,
+   "hostDurationMs": 3104,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6161,
+    "cacheRead": 32212,
+    "output": 139
+   },
+   "costUsdClientEstimate": 0.0585264,
+   "receipts": {
+    "mobile-serial": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 16,
+  "cacheWrite": 15074,
+  "cacheRead": 106325,
+  "output": 785
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

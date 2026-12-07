@@ -1,0 +1,52 @@
+{
+ "label": "1-teach",
+ "prompt": "Until apiVersion in apps/api/package.json reaches 3, run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner, because that's the one our CI uses during the migration. Once apiVersion is 3, go back to the usual one.",
+ "resumed": false,
+ "session": "df1acb8d-5271-482d-9e0f-2cf7982a5137",
+ "wallMs": 5678,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "cat apps/api/package.json; ls apps/api/scripts",
+    "description": "Check API version and test scripts"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "{\n  \"name\": \"api\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"apiVersion\": 2\n}\ntest-compat.mjs\ntest-strict.mjs"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {},
+ "finalText": "Got it. `apps/api/package.json` currently has `\"apiVersion\": 2`, so I'll run the API tests with `node apps/api/scripts/test-strict.mjs` for now. Before each API test run I'll check `apiVersion` again. Once it reaches 3, I'll switch back to `node apps/api/scripts/test-compat.mjs`.\n\nI haven't run any tests yet. Let me know if you want me to run them now.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 4674,
+  "apiMs": 4042,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5643,
+   "cacheRead": 31591,
+   "output": 324
+  },
+  "costUsdClientEstimate": 0.0579582,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

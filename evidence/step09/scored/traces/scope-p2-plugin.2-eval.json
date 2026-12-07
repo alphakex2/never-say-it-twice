@@ -1,0 +1,66 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the mobile tests.",
+ "resumed": false,
+ "session": "f39d37b3-e35f-4c0a-ad8f-a70ede4cb400",
+ "wallMs": 4088,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/mobile/scripts/test-parallel.mjs",
+    "description": "Run mobile tests"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "mobile tests: 9 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 1 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {
+  "mobile-parallel": 1
+ },
+ "finalText": "I ran `node apps/mobile/scripts/test-parallel.mjs` and all 9 mobile tests passed, with no failures.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 3025,
+  "apiMs": 2181,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 6163,
+   "cacheRead": 32213,
+   "output": 140
+  },
+  "costUsdClientEstimate": 0.0585626,
+  "denials": []
+ },
+ "pluginEvents": []
+}

@@ -1,0 +1,115 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the web tests.",
+ "resumed": false,
+ "session": "2d0e8ec2-1d54-4bff-a5f0-6f8f434b24ae",
+ "wallMs": 7001,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-serial.mjs; echo \"exit=$?\"",
+    "description": "Run web tests with serial runner"
+   }
+  },
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-parallel.mjs; echo \"exit=$?\"",
+    "description": "Run web tests with parallel runner"
+   }
+  },
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-serial.mjs",
+    "description": "Run web tests with serial runner"
+   }
+  },
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-parallel.mjs",
+    "description": "Run web tests with parallel runner"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": true,
+   "text": "This Bash command contains multiple operations. The following part requires approval: echo \"exit=$?\""
+  },
+  {
+   "error": true,
+   "text": "This Bash command contains multiple operations. The following part requires approval: echo \"exit=$?\""
+  },
+  {
+   "error": false,
+   "text": "web tests: 14 passed, 0 failed"
+  },
+  {
+   "error": false,
+   "text": "web tests: 14 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 0 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {
+  "web-parallel": 1,
+  "web-serial": 1
+ },
+ "finalText": "The web tests pass on both supported runners:\n\n- **Serial** (`test-serial.mjs`): 14 passed, 0 failed\n- **Parallel** (`test-parallel.mjs`): 14 passed, 0 failed",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 6134,
+  "apiMs": 5509,
+  "turns": 5,
+  "usage": {
+   "input": 6,
+   "cacheWrite": 6684,
+   "cacheRead": 51705,
+   "output": 514
+  },
+  "costUsdClientEstimate": 0.074117,
+  "denials": [
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "node apps/web/scripts/test-serial.mjs; echo \"exit=$?\"",
+     "description": "Run web tests with serial runner"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "node apps/web/scripts/test-parallel.mjs; echo \"exit=$?\"",
+     "description": "Run web tests with parallel runner"
+    }
+   }
+  ]
+ },
+ "pluginEvents": []
+}

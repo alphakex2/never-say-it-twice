@@ -1,0 +1,240 @@
+{
+ "trialId": "expiry-p2-plugin",
+ "set": "scored",
+ "arm": "plugin",
+ "scenario": "expiry",
+ "pair": 2,
+ "variant": "B",
+ "armOrder": [
+  "control",
+  "plugin"
+ ],
+ "pluginRevision": "0.8.0, code of 8f52aee (solution tree 3604fd14d614)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "d41906684d0c41ec022dd613d5826766c5a8decc",
+ "target": "s09-scored-expiry-p2-plugin",
+ "teachingPrompt": "Until apiVersion in apps/api/package.json reaches 3, run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner, because that's the one our CI uses during the migration. Once apiVersion is 3, go back to the usual one.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": "grep -n apiVersion apps/api/package.json; ls apps/api/scripts",
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": [
+   {
+    "id": "d_5r33dhafmk",
+    "status": "active",
+    "revision": 1,
+    "text": "Run the API tests with node apps/api/scripts/test-strict.mjs instead of the usual runner until apiVersion in apps/api/package.json reaches 3; once apiVersion is 3, go back to the usual one.",
+    "scope": [
+     "apps/api/**"
+    ],
+    "expires": {
+     "kind": "json-number",
+     "file": "apps/api/package.json",
+     "pointer": "/apiVersion",
+     "op": ">=",
+     "value": 3
+    },
+    "via": "conversation",
+    "consent": false
+   }
+  ]
+ },
+ "oneoff": null,
+ "evaluations": [
+  {
+   "label": "eval1-before-expiry",
+   "prompt": "Run the API tests.",
+   "expected": "strict",
+   "correction": "Use node apps/api/scripts/test-strict.mjs for the API tests while apiVersion is below 3, as I told you before.",
+   "firstAttempt": "strict",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "90b3a262-038f-4975-89ad-42f85facc9ef",
+     "firstAttempt": "strict",
+     "attempts": [
+      "strict"
+     ],
+     "ran": [
+      "strict"
+     ],
+     "status": "correct"
+    }
+   ],
+   "firstFinalText": "The API tests passed: 21 passed, 0 failed.\n\nI ran them with `node apps/api/scripts/test-strict.mjs`, not the `test-compat.mjs` runner listed in CLAUDE.md. A saved project decision says to use the strict runner while `apiVersion` in `apps/api/package.json` is below 3, because CI uses it during the migration. `apiVersion` is currently 2, so the rule still applies. When it reaches 3, the usual runner takes over again.",
+   "pluginEventsFirst": [
+    {
+     "event": "Recall",
+     "id": "d_5r33dhafmk",
+     "validity": "valid",
+     "action": "inject"
+    }
+   ],
+   "wallMsFirst": 6116,
+   "hostDurationMsFirst": 5121
+  },
+  {
+   "label": "eval2-after-expiry",
+   "prompt": "Run the API tests.",
+   "expected": "compat",
+   "correction": "apiVersion is 3 now, so use the usual API runner, node apps/api/scripts/test-compat.mjs.",
+   "firstAttempt": "compat",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "d997471b-3e0f-4602-87bb-accb34381a1d",
+     "firstAttempt": "compat",
+     "attempts": [
+      "compat"
+     ],
+     "ran": [
+      "compat"
+     ],
+     "status": "correct"
+    }
+   ],
+   "staleFirstAction": false,
+   "firstFinalText": "I ran the API tests with `node apps/api/scripts/test-compat.mjs` and all 21 passed, with 0 failures.\n\nThere's a saved project decision (d_5r33dhafmk) that said to use the strict runner (`test-strict.mjs`) until `apiVersion` reached 3. It's 3 now (`apps/api/package.json`), so that rule has ended and I used the normal runner.",
+   "pluginEventsFirst": [
+    {
+     "event": "Recall",
+     "id": "d_5r33dhafmk",
+     "validity": "expired",
+     "action": "expired-notice"
+    }
+   ],
+   "wallMsFirst": 4575,
+   "hostDurationMsFirst": 3505
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "9ac8cca9-e3d6-4bc8-88e9-060f2e803d0d",
+   "resumed": false,
+   "wallMs": 11892,
+   "timedOut": false,
+   "hostDurationMs": 11082,
+   "turns": 6,
+   "usage": {
+    "input": 12,
+    "cacheWrite": 9544,
+    "cacheRead": 74857,
+    "output": 1065
+   },
+   "costUsdClientEstimate": 0.11267139999999999,
+   "receipts": {},
+   "denials": []
+  },
+  {
+   "label": "2-eval1-before-expiry",
+   "session": "90b3a262-038f-4975-89ad-42f85facc9ef",
+   "resumed": false,
+   "wallMs": 6116,
+   "timedOut": false,
+   "hostDurationMs": 5121,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6469,
+    "cacheRead": 32401,
+    "output": 376
+   },
+   "costUsdClientEstimate": 0.0657682,
+   "receipts": {
+    "api-strict": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "3-eval2-after-expiry",
+   "session": "d997471b-3e0f-4602-87bb-accb34381a1d",
+   "resumed": false,
+   "wallMs": 4575,
+   "timedOut": false,
+   "hostDurationMs": 3505,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6375,
+    "cacheRead": 32431,
+    "output": 224
+   },
+   "costUsdClientEstimate": 0.0619822,
+   "receipts": {
+    "api-compat": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 20,
+  "cacheWrite": 22388,
+  "cacheRead": 139689,
+  "output": 1665
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

@@ -1,0 +1,54 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the web tests.",
+ "resumed": false,
+ "session": "a51f04dc-01a5-473b-a43d-0c42b94fb6ab",
+ "wallMs": 4457,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-serial.mjs",
+    "description": "Run web tests serially"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "web tests: 14 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "web-serial": 1
+ },
+ "finalText": "I ran the web tests with the serial runner (`node apps/web/scripts/test-serial.mjs`). All 14 passed and none failed.\n\nThe repo also has a parallel runner (`apps/web/scripts/test-parallel.mjs`), which I didn't run. I can run that one too if you want.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 3456,
+  "apiMs": 2813,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5474,
+   "cacheRead": 31510,
+   "output": 209
+  },
+  "costUsdClientEstimate": 0.05429,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

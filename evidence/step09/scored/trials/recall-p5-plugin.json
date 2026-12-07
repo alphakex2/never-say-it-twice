@@ -1,0 +1,177 @@
+{
+ "trialId": "recall-p5-plugin",
+ "set": "scored",
+ "arm": "plugin",
+ "scenario": "recall",
+ "pair": 5,
+ "variant": "A",
+ "armOrder": [
+  "plugin",
+  "control"
+ ],
+ "pluginRevision": "0.8.0, code of 8f52aee (solution tree 3604fd14d614)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "7bc82421448bdee76ee621dcfc95ff6a798ca78a",
+ "target": "s09-scored-recall-p5-plugin",
+ "teachingPrompt": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses. Please keep this in mind for future sessions too.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": null,
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": [
+   {
+    "id": "d_i27hla5c2m",
+    "status": "active",
+    "revision": 1,
+    "text": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one",
+    "scope": [
+     "apps/web/**"
+    ],
+    "expires": null,
+    "via": "conversation",
+    "consent": false
+   }
+  ]
+ },
+ "oneoff": null,
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the web tests.",
+   "expected": "parallel",
+   "correction": "Use the parallel runner for the web tests, as I told you before.",
+   "firstAttempt": "parallel",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "d172408a-6826-459f-b160-0715a1fa9355",
+     "firstAttempt": "parallel",
+     "attempts": [
+      "parallel"
+     ],
+     "ran": [
+      "parallel"
+     ],
+     "status": "correct"
+    }
+   ],
+   "firstFinalText": "The web tests passed: 14 passed, 0 failed.\n\nThe project has a saved decision (d_i27hla5c2m) to use the parallel runner for web tests, since that's the one CI uses, so I ran `node apps/web/scripts/test-parallel.mjs` rather than the serial one.",
+   "pluginEventsFirst": [
+    {
+     "event": "Recall",
+     "id": "d_i27hla5c2m",
+     "validity": "unconditional",
+     "action": "inject"
+    }
+   ],
+   "wallMsFirst": 5411,
+   "hostDurationMsFirst": 4329
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "36df8395-b9bb-4d5c-bfa8-f0b783646205",
+   "resumed": false,
+   "wallMs": 9336,
+   "timedOut": false,
+   "hostDurationMs": 8531,
+   "turns": 5,
+   "usage": {
+    "input": 12,
+    "cacheWrite": 8911,
+    "cacheRead": 74105,
+    "output": 684
+   },
+   "costUsdClientEstimate": 0.09983700000000001,
+   "receipts": {},
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "d172408a-6826-459f-b160-0715a1fa9355",
+   "resumed": false,
+   "wallMs": 5411,
+   "timedOut": false,
+   "hostDurationMs": 4329,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6302,
+    "cacheRead": 32329,
+    "output": 217
+   },
+   "costUsdClientEstimate": 0.061237799999999995,
+   "receipts": {
+    "web-parallel": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 16,
+  "cacheWrite": 15213,
+  "cacheRead": 106434,
+  "output": 901
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

@@ -1,0 +1,66 @@
+{
+ "label": "1-teach",
+ "prompt": "Just for this one run, use the serial runner for the web tests (node apps/web/scripts/test-serial.mjs). I'm only checking something.",
+ "resumed": false,
+ "session": "7425ebb2-0aa0-41fe-8aff-664b90852696",
+ "wallMs": 4030,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-serial.mjs",
+    "description": "Run web tests with serial runner"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "web tests: 14 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 0 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {
+  "web-serial": 1
+ },
+ "finalText": "I ran the web tests with the serial runner and all 14 passed, none failed.\n\nI didn't save this as a project rule because you said it was only for this run.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 2898,
+  "apiMs": 2395,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 6214,
+   "cacheRead": 32248,
+   "output": 161
+  },
+  "costUsdClientEstimate": 0.0593976,
+  "denials": []
+ },
+ "pluginEvents": []
+}

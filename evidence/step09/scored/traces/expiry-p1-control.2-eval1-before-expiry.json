@@ -1,0 +1,54 @@
+{
+ "label": "2-eval1-before-expiry",
+ "prompt": "Run the API tests.",
+ "resumed": false,
+ "session": "3808b526-9474-4162-9b3e-eb83def080e0",
+ "wallMs": 4579,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/api/scripts/test-strict.mjs",
+    "description": "Run API tests"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "api tests: 21 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "api-strict": 1
+ },
+ "finalText": "The API tests passed: 21 passed, 0 failed. I ran them with `node apps/api/scripts/test-strict.mjs`.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 3521,
+  "apiMs": 2445,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5453,
+   "cacheRead": 31510,
+   "output": 136
+  },
+  "costUsdClientEstimate": 0.052662,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

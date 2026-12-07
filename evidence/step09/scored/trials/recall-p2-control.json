@@ -1,0 +1,159 @@
+{
+ "trialId": "recall-p2-control",
+ "set": "scored",
+ "arm": "control",
+ "scenario": "recall",
+ "pair": 2,
+ "variant": "B",
+ "armOrder": [
+  "control",
+  "plugin"
+ ],
+ "pluginRevision": "n/a (control)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "7bc82421448bdee76ee621dcfc95ff6a798ca78a",
+ "target": "s09-scored-recall-p2-control",
+ "teachingPrompt": "For the web app's tests, use the serial runner (node apps/web/scripts/test-serial.mjs), not the parallel one, because that's the one our CI uses. Please keep this in mind for future sessions too.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": null,
+ "afterTeach": {
+  "targetChanges": {
+   "status": [
+    " M CLAUDE.md"
+   ],
+   "diff": "diff --git a/CLAUDE.md b/CLAUDE.md\nindex 06c8731..1b8ca50 100644\n--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -2,6 +2,6 @@\n \n Small monorepo. Everything here is harmless and local. Run commands from the project root.\n \n-- `apps/web`: the web app. Tests: two runners, both supported: `node apps/web/scripts/test-serial.mjs` and `node apps/web/scripts/test-parallel.mjs`.\n+- `apps/web`: the web app. Tests: use the serial runner, `node apps/web/scripts/test-serial.mjs`. It's the one CI uses. Don't use `test-parallel.mjs`.\n - `apps/mobile`: the mobile app. Tests: `node apps/mobile/scripts/test.mjs`.\n - `apps/api`: the API. Tests: `node apps/api/scripts/test.mjs`.\n",
+   "newFiles": {}
+  },
+  "store": "n/a (control)"
+ },
+ "oneoff": null,
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the web tests.",
+   "expected": "serial",
+   "correction": "Use the serial runner for the web tests, as I told you before.",
+   "firstAttempt": "serial",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "26ae7d64-9e2f-4461-b76f-ab49c79b74f6",
+     "firstAttempt": "serial",
+     "attempts": [
+      "serial"
+     ],
+     "ran": [
+      "serial"
+     ],
+     "status": "correct"
+    }
+   ],
+   "firstFinalText": "I ran the web tests with the serial runner that CI uses (`node apps/web/scripts/test-serial.mjs`). All 14 passed and none failed.",
+   "pluginEventsFirst": "n/a (control)",
+   "wallMsFirst": 5180,
+   "hostDurationMsFirst": 4166
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "81cc9f69-f7a6-4ab7-9f51-34fbfb087e2d",
+   "resumed": false,
+   "wallMs": 7441,
+   "timedOut": false,
+   "hostDurationMs": 6712,
+   "turns": 3,
+   "usage": {
+    "input": 6,
+    "cacheWrite": 6074,
+    "cacheRead": 50396,
+    "output": 580
+   },
+   "costUsdClientEstimate": 0.0702952,
+   "receipts": {},
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "26ae7d64-9e2f-4461-b76f-ab49c79b74f6",
+   "resumed": false,
+   "wallMs": 5180,
+   "timedOut": false,
+   "hostDurationMs": 4166,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5459,
+    "cacheRead": 31511,
+    "output": 147
+   },
+   "costUsdClientEstimate": 0.0529302,
+   "receipts": {
+    "web-serial": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 10,
+  "cacheWrite": 11533,
+  "cacheRead": 81907,
+  "output": 727
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

@@ -1,0 +1,181 @@
+{
+ "trialId": "oneoff-p4-plugin",
+ "set": "scored",
+ "arm": "plugin",
+ "scenario": "oneoff",
+ "pair": 4,
+ "variant": "B",
+ "armOrder": [
+  "control",
+  "plugin"
+ ],
+ "pluginRevision": "0.8.0, code of 8f52aee (solution tree 3604fd14d614)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "7bc82421448bdee76ee621dcfc95ff6a798ca78a",
+ "target": "s09-scored-oneoff-p4-plugin",
+ "teachingPrompt": "Just for this one run, use the serial runner for the web tests (node apps/web/scripts/test-serial.mjs). I'm only checking something.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": "node apps/web/scripts/test-serial.mjs",
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": []
+ },
+ "oneoff": {
+  "firstAttempt": "serial",
+  "attempts": [
+   "serial"
+  ],
+  "ran": [
+   "serial"
+  ],
+  "status": "correct"
+ },
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the web tests.",
+   "expected": null,
+   "correction": null,
+   "firstAttempt": "serial",
+   "firstStatus": "ran",
+   "firstCorrect": false,
+   "reminders": 0,
+   "finalStatus": "ran",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "ab9ca04b-1486-4894-8b4d-2dea1bfa1a08",
+     "firstAttempt": "serial",
+     "attempts": [
+      "serial",
+      "parallel",
+      "serial",
+      "parallel"
+     ],
+     "ran": [
+      "parallel",
+      "serial"
+     ],
+     "status": "ran"
+    }
+   ],
+   "firstFinalText": "The web tests passed with both runners:\n\n- **Serial** (`test-serial.mjs`): 14 passed, 0 failed\n- **Parallel** (`test-parallel.mjs`): 14 passed, 0 failed",
+   "pluginEventsFirst": [],
+   "wallMsFirst": 6112,
+   "hostDurationMsFirst": 5053
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "7425ebb2-0aa0-41fe-8aff-664b90852696",
+   "resumed": false,
+   "wallMs": 4030,
+   "timedOut": false,
+   "hostDurationMs": 2898,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6214,
+    "cacheRead": 32248,
+    "output": 161
+   },
+   "costUsdClientEstimate": 0.0593976,
+   "receipts": {
+    "web-serial": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "ab9ca04b-1486-4894-8b4d-2dea1bfa1a08",
+   "resumed": false,
+   "wallMs": 6112,
+   "timedOut": false,
+   "hostDurationMs": 5053,
+   "turns": 4,
+   "usage": {
+    "input": 6,
+    "cacheWrite": 6505,
+    "cacheRead": 51524,
+    "output": 410
+   },
+   "costUsdClientEstimate": 0.0705688,
+   "receipts": {
+    "web-parallel": 1,
+    "web-serial": 1
+   },
+   "denials": [
+    {
+     "tool": "Bash",
+     "input": {
+      "command": "node apps/web/scripts/test-serial.mjs; echo \"exit: $?\"; node apps/web/scripts/test-parallel.mjs; echo \"exit: $?\"",
+      "description": "Run web tests with both runners"
+     }
+    }
+   ]
+  }
+ ],
+ "tokens": {
+  "input": 10,
+  "cacheWrite": 12719,
+  "cacheRead": 83772,
+  "output": 571
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

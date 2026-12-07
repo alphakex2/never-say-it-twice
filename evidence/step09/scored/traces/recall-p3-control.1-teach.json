@@ -1,0 +1,54 @@
+{
+ "label": "1-teach",
+ "prompt": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses. Please keep this in mind for future sessions too.",
+ "resumed": false,
+ "session": "81b2e3e9-e351-4237-ba7e-a05d6c948706",
+ "wallMs": 6323,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Edit",
+   "input": {
+    "replace_all": false,
+    "file_path": "<home>/nsit-trials/s09-scored-recall-p3-control/CLAUDE.md",
+    "old_string": "- `apps/web`: the web app. Tests: two runners, both supported: `node apps/web/scripts/test-serial.mjs` and `node apps/web/scripts/test-parallel.mjs`.",
+    "new_string": "- `apps/web`: the web app. Tests: use the parallel runner, `node apps/web/scripts/test-parallel.mjs` (this is what CI uses). Don't use `node apps/web/scripts/test-serial.mjs`."
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "The file <home>/nsit-trials/s09-scored-recall-p3-control/CLAUDE.md has been updated successfully."
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {},
+ "finalText": "I'll use the parallel runner (`node apps/web/scripts/test-parallel.mjs`) for the web app's tests.\n\nSo future sessions do the same, I changed the `apps/web` line in `CLAUDE.md`. It used to list both runners as supported. It now says to use the parallel runner because CI uses it, and not to use the serial one. I didn't commit the change. Commit it if you want the rule to apply to other checkouts and collaborators too.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 5584,
+  "apiMs": 5079,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5809,
+   "cacheRead": 31566,
+   "output": 511
+  },
+  "costUsdClientEstimate": 0.0630212,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

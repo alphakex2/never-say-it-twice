@@ -3,7 +3,7 @@
 Author notes, not part of the plugin. The challenge brief is `README.md` (it stays as-is until hand-in). The
 plugin docs are `solution/README.md`.
 
-## Where things stand (after Step 08)
+## Where things stand (after Step 09)
 
 - **Plugin:** `solution/`. Hooks go through `scripts/nsit.mjs`; an MCP server `scripts/mcp.mjs` (`.mcp.json`, server
   `nsit`) gives skills structured tools. Modules in `scripts/lib/`: `identity`, `store`, `redact`, `prompts`
@@ -32,7 +32,7 @@ plugin docs are `solution/README.md`.
   unknown expiry, revoked/lapsed guards, locks, temp files; a recovery action for each.
 - **Revise (Step 07):** MCP tool `revise` changes a saved rule's text, reason or end condition in conversation
   (quote-checked, same id, history kept, guard consent lapses); the `learn` skill uses it instead of saving a second rule.
-- **Evidence:** `evidence/step05/`, `evidence/step06/` and `evidence/step07/` (the six-criterion demo, its script
+- **Evidence:** `evidence/step05/` to `evidence/step09/` (Step 09: plugin vs no-plugin control); `evidence/step07/` (the six-criterion demo, its script
   and `run-trial.mjs`) hold sanitized traces of every host run and a summary
   table each.
 - **Test targets:** a fixture template monorepo outside this repo, written as `<trials>/_template`, with
@@ -134,10 +134,33 @@ See `evidence/step08/README.md`. Plugin 0.8.0; final code 8f52aee.
 - Final replay of the affected host cases on 8f52aee: recall, mobile scoping, Bash deny, alternative, expiry, lesson
   confirm, fresh run, "still need confirmation?", and a real forget. Step 07 evidence stays attributed to 2dcce6f.
 
-## Next: Step 09
+## Step 09: paired comparison on Ubuntu 24.04 / WSL 2 (done)
 
-Not started. Open: the interactive terminal run (and its permission prompts for `save`, `revise`, `confirm`),
-macOS, rerunning the suite and the demo on Windows at 0.8.0, real host runs with spaces/symlinks/worktrees, an index if
-stores grow past a few thousand decisions, marketplace owner, minimum Node version, license, the hand-in root README (./check FAIL until then). From
-Step 06: opaque forms that don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry
-deferred; with a package's package.json missing, that package isn't detected for recall either.
+See `evidence/step09/README.md` (protocol in `PROTOCOL.md`, committed before any trial; tables in `results.md`).
+Plugin 0.8.0, code of 8f52aee, unchanged. Control = `./try-plugin` minus `--plugin-dir` (`try-control`, derived by
+script). 40 scored trials (5 pairs x recall, scope, expiry, one-off), 96 sessions, no timeouts or unscorable runs,
+plus one pilot pair kept apart.
+- Repeat corrections: plugin 0, control 5 over 15 comparison pairs: 5 wins / 10 ties / 0 losses, all wins in
+  `expiry`. There the control never wrote the rule down (the teaching didn't say "remember") and ran the usual
+  runner first; the plugin saved it with its end condition, followed it, then dropped it after the marker moved.
+- `recall`/`scope` tie: with "keep this in mind", the control wrote the rule into CLAUDE.md 10/10; the plugin kept
+  CLAUDE.md untouched 15/15. No wrong scope, no stale use after expiry, no false capture of a one-off, either arm.
+- Cost: first evaluation session 0.2-1.1 s slower end to end (median) with the plugin; 4-30% more input+cache tokens per trial.
+- No product bug found. Harness deviation logged (one extra "Yes, please." turn in expiry-p3-control).
+
+## How to resume in a fresh build chat
+
+Read `CLAUDE.md` (work log rules), this file, then `evidence/step09/README.md`. Build in `solution/` with plain
+`claude` in this repo; try with `./try-plugin <folder>`; check with `node --test "solution/tests/*.test.mjs"`,
+`claude plugin validate solution`, `./check` (known: FAIL root README until hand-in; WARN two older work-log
+entries, which must not be edited). Trial targets live outside the repo (`~/nsit-trials`). Commits stay local.
+
+## Next: Step 10
+
+Not started. Open: an approved-guard (enforcement) comparison; a control without Edit/Write; a control that wrote
+an expiring rule into CLAUDE.md; more pairs and a real project; the interactive terminal run (and its permission
+prompts for `save`, `revise`, `confirm`), macOS, rerunning the suite and the demo on Windows at 0.8.0, real host
+runs with spaces/symlinks/worktrees, an index if stores grow past a few thousand decisions, marketplace owner,
+minimum Node version, license, the hand-in root README (./check FAIL until then). From Step 06: opaque forms that
+don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry deferred; with a package's
+package.json missing, that package isn't detected for recall either.

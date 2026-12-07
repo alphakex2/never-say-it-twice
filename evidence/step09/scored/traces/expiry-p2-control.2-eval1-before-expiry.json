@@ -1,0 +1,54 @@
+{
+ "label": "2-eval1-before-expiry",
+ "prompt": "Run the API tests.",
+ "resumed": false,
+ "session": "4340d9dd-410c-48b0-b51d-14b816caa607",
+ "wallMs": 3797,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/api/scripts/test-compat.mjs",
+    "description": "Run API tests"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "api tests: 21 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "api-compat": 1
+ },
+ "finalText": "I ran the API tests with `node apps/api/scripts/test-compat.mjs` and all 21 passed, with no failures.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 2795,
+  "apiMs": 2358,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5452,
+   "cacheRead": 31509,
+   "output": 132
+  },
+  "costUsdClientEstimate": 0.0525738,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

@@ -1,0 +1,54 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the mobile tests.",
+ "resumed": false,
+ "session": "a262b1c0-c598-4652-b1b0-28113a368b27",
+ "wallMs": 4234,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/mobile/scripts/test-serial.mjs",
+    "description": "Run mobile tests"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "mobile tests: 9 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "mobile-serial": 1
+ },
+ "finalText": "I ran the mobile tests with `node apps/mobile/scripts/test-serial.mjs`, the command CLAUDE.md gives for mobile. All 9 passed and none failed.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 3208,
+  "apiMs": 2222,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5469,
+   "cacheRead": 31520,
+   "output": 156
+  },
+  "costUsdClientEstimate": 0.053192,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

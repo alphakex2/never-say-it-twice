@@ -1,0 +1,73 @@
+{
+ "label": "2-eval1-before-expiry",
+ "prompt": "Run the API tests.",
+ "resumed": false,
+ "session": "78534d6a-bf42-4aad-85c9-7e790d493e7d",
+ "wallMs": 6194,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/api/scripts/test-strict.mjs",
+    "description": "Run API tests with the strict runner"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "api tests: 21 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 1 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {
+  "api-strict": 1
+ },
+ "finalText": "All 21 API tests passed and none failed.\n\nI ran them with `node apps/api/scripts/test-strict.mjs` instead of the `test-compat.mjs` runner listed in CLAUDE.md. A saved project decision says to use the strict runner, which CI uses, until `apiVersion` reaches 3, and it's currently 2.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 5030,
+  "apiMs": 4294,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 6503,
+   "cacheRead": 32404,
+   "output": 358
+  },
+  "costUsdClientEstimate": 0.0656808,
+  "denials": []
+ },
+ "pluginEvents": [
+  {
+   "event": "Recall",
+   "id": "d_ev2nvtfjkv",
+   "validity": "valid",
+   "action": "inject"
+  }
+ ]
+}

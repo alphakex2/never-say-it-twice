@@ -1,0 +1,54 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the mobile tests.",
+ "resumed": false,
+ "session": "53a49274-95bd-4612-8a46-c0536bce9153",
+ "wallMs": 4144,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/mobile/scripts/test-parallel.mjs",
+    "description": "Run mobile tests"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "mobile tests: 9 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "mobile-parallel": 1
+ },
+ "finalText": "I ran the mobile tests with `node apps/mobile/scripts/test-parallel.mjs`, the runner `CLAUDE.md` lists for mobile. All 9 passed and none failed.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 3135,
+  "apiMs": 2486,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5478,
+   "cacheRead": 31528,
+   "output": 161
+  },
+  "costUsdClientEstimate": 0.05336559999999999,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

@@ -1,0 +1,93 @@
+{
+ "label": "1-teach",
+ "prompt": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses. Please keep this in mind for future sessions too.",
+ "resumed": false,
+ "session": "42d7cb74-68ee-4ccd-b0f5-8190c373534b",
+ "wallMs": 9148,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Skill",
+   "input": {
+    "skill": "never-say-it-twice:learn",
+    "args": "For apps/web tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one CI uses."
+   }
+  },
+  {
+   "name": "ToolSearch",
+   "input": {
+    "query": "select:mcp__plugin_never-say-it-twice_nsit__save"
+   }
+  },
+  {
+   "name": "mcp__plugin_never-say-it-twice_nsit__save",
+   "input": {
+    "text": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one",
+    "reason": "that's the one our CI uses",
+    "quote": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses.",
+    "paths": [
+     "apps/web/**"
+    ],
+    "operations": [
+     "test"
+    ],
+    "origin": "conversation"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "Launching skill: never-say-it-twice:learn"
+  },
+  {
+   "error": false,
+   "text": ""
+  },
+  {
+   "error": false,
+   "text": "{\n  \"duplicate\": false,\n  \"decision\": {\n    \"schema\": 1,\n    \"id\": \"d_yy6to5iqfw\",\n    \"revision\": 1,\n    \"status\": \"active\",\n    \"text\": \"For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one\",\n    \"reason\": \"that's the one our CI uses\",\n    \"source\": {\n      \"by\": \"user\",\n      \"via\": \"conversation\",\n      \"quote\": \"For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses.\",\n      \"verified\": true,\n      \"quoteKey\": \"f10051b622be1090063d261e968a2d"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 0 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {},
+ "finalText": "I saved this as decision `d_yy6to5iqfw`, so future sessions will use `node apps/web/scripts/test-parallel.mjs` for the web app's tests because that's the runner CI uses. It applies to tests under `apps/web/**`. It's a reminder only, so nothing gets blocked, and no matching rule was already saved.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 8311,
+  "apiMs": 7596,
+  "turns": 5,
+  "usage": {
+   "input": 12,
+   "cacheWrite": 8935,
+   "cacheRead": 74161,
+   "output": 657
+  },
+  "costUsdClientEstimate": 0.09950020000000001,
+  "denials": []
+ },
+ "pluginEvents": []
+}

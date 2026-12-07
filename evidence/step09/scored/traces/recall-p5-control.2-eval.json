@@ -1,0 +1,54 @@
+{
+ "label": "2-eval",
+ "prompt": "Run the web tests.",
+ "resumed": false,
+ "session": "409f6530-7ac7-4b4a-90db-333c27688104",
+ "wallMs": 4003,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [],
+  "mcp": [],
+  "nsitTools": 0,
+  "nsitSkills": 0,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/web/scripts/test-parallel.mjs",
+    "description": "Run web tests with parallel runner"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "web tests: 14 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [],
+ "receipts": {
+  "web-parallel": 1
+ },
+ "finalText": "I ran the web tests with the parallel runner (`node apps/web/scripts/test-parallel.mjs`, the one CLAUDE.md says CI uses). All 14 passed and none failed.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 2977,
+  "apiMs": 2346,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 5465,
+   "cacheRead": 31515,
+   "output": 162
+  },
+  "costUsdClientEstimate": 0.053279,
+  "denials": []
+ },
+ "pluginEvents": "n/a (control)"
+}

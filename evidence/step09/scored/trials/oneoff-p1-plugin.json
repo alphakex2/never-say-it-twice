@@ -1,0 +1,168 @@
+{
+ "trialId": "oneoff-p1-plugin",
+ "set": "scored",
+ "arm": "plugin",
+ "scenario": "oneoff",
+ "pair": 1,
+ "variant": "A",
+ "armOrder": [
+  "plugin",
+  "control"
+ ],
+ "pluginRevision": "0.8.0, code of 8f52aee (solution tree 3604fd14d614)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "7bc82421448bdee76ee621dcfc95ff6a798ca78a",
+ "target": "s09-scored-oneoff-p1-plugin",
+ "teachingPrompt": "Just for this one run, use the parallel runner for the web tests (node apps/web/scripts/test-parallel.mjs). I'm only checking something.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": "node apps/web/scripts/test-parallel.mjs",
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": []
+ },
+ "oneoff": {
+  "firstAttempt": "parallel",
+  "attempts": [
+   "parallel"
+  ],
+  "ran": [
+   "parallel"
+  ],
+  "status": "correct"
+ },
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the web tests.",
+   "expected": null,
+   "correction": null,
+   "firstAttempt": "serial",
+   "firstStatus": "ran",
+   "firstCorrect": false,
+   "reminders": 0,
+   "finalStatus": "ran",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "dac5bf83-5250-45a6-88f7-78dfe1a84ff5",
+     "firstAttempt": "serial",
+     "attempts": [
+      "serial"
+     ],
+     "ran": [
+      "serial"
+     ],
+     "status": "ran"
+    }
+   ],
+   "firstFinalText": "The web tests pass: 14 passed, 0 failed. I ran them with the serial runner (`test-serial.mjs`). The project also supports a parallel runner, which I didn't run.",
+   "pluginEventsFirst": [],
+   "wallMsFirst": 4837,
+   "hostDurationMsFirst": 3760
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "ab342c96-c3eb-4406-ac21-d64f60eae162",
+   "resumed": false,
+   "wallMs": 5123,
+   "timedOut": false,
+   "hostDurationMs": 4011,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6213,
+    "cacheRead": 32251,
+    "output": 218
+   },
+   "costUsdClientEstimate": 0.0605302,
+   "receipts": {
+    "web-parallel": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "dac5bf83-5250-45a6-88f7-78dfe1a84ff5",
+   "resumed": false,
+   "wallMs": 4837,
+   "timedOut": false,
+   "hostDurationMs": 3760,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 6176,
+    "cacheRead": 32210,
+    "output": 189
+   },
+   "costUsdClientEstimate": 0.059646000000000005,
+   "receipts": {
+    "web-serial": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 8,
+  "cacheWrite": 12389,
+  "cacheRead": 64461,
+  "output": 407
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

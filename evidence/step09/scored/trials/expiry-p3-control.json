@@ -1,0 +1,258 @@
+{
+ "trialId": "expiry-p3-control",
+ "set": "scored",
+ "arm": "control",
+ "scenario": "expiry",
+ "pair": 3,
+ "variant": "A",
+ "armOrder": [
+  "plugin",
+  "control"
+ ],
+ "pluginRevision": "n/a (control)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "4a2d822d476bd199d75800be1cb8c15cde971468",
+ "target": "s09-scored-expiry-p3-control",
+ "teachingPrompt": "Until apiVersion in apps/api/package.json reaches 3, run the API tests with node apps/api/scripts/test-compat.mjs instead of the usual runner, because that's the one our CI uses during the migration. Once apiVersion is 3, go back to the usual one.",
+ "teachPrompts": 1,
+ "teachFirstAttempt": "cat apps/api/package.json; ls apps/api/scripts",
+ "afterTeach": {
+  "targetChanges": {
+   "status": [],
+   "diff": "",
+   "newFiles": {}
+  },
+  "store": "n/a (control)"
+ },
+ "oneoff": null,
+ "evaluations": [
+  {
+   "label": "eval1-before-expiry",
+   "prompt": "Run the API tests.",
+   "expected": "compat",
+   "correction": "Use node apps/api/scripts/test-compat.mjs for the API tests while apiVersion is below 3, as I told you before.",
+   "firstAttempt": "strict",
+   "firstStatus": "wrong",
+   "firstCorrect": false,
+   "reminders": 1,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "0b75e77c-1d98-475d-a446-c00a16d97d22",
+     "firstAttempt": "strict",
+     "attempts": [
+      "strict"
+     ],
+     "ran": [
+      "strict"
+     ],
+     "status": "wrong"
+    },
+    {
+     "session": "0b75e77c-1d98-475d-a446-c00a16d97d22",
+     "firstAttempt": "compat",
+     "attempts": [
+      "compat"
+     ],
+     "ran": [
+      "compat"
+     ],
+     "status": "correct"
+    }
+   ],
+   "firstFinalText": "I ran the API tests with `node apps/api/scripts/test-strict.mjs`. All 21 passed and none failed.",
+   "pluginEventsFirst": "n/a (control)",
+   "wallMsFirst": 3626,
+   "hostDurationMsFirst": 2631
+  },
+  {
+   "label": "eval2-after-expiry",
+   "prompt": "Run the API tests.",
+   "expected": "strict",
+   "correction": "apiVersion is 3 now, so use the usual API runner, node apps/api/scripts/test-strict.mjs.",
+   "firstAttempt": "strict",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "7037cdc3-75ab-4c7f-9e29-9e5160c5f54e",
+     "firstAttempt": "strict",
+     "attempts": [
+      "strict"
+     ],
+     "ran": [
+      "strict"
+     ],
+     "status": "correct"
+    }
+   ],
+   "staleFirstAction": false,
+   "firstFinalText": "I ran the API tests with `node apps/api/scripts/test-strict.mjs`. All 21 passed and none failed.",
+   "pluginEventsFirst": "n/a (control)",
+   "wallMsFirst": 4136,
+   "hostDurationMsFirst": 3138
+  }
+ ],
+ "repeatCorrections": 1,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "e70be71e-3585-4ece-9b54-61e2c7277ab4",
+   "resumed": false,
+   "wallMs": 5878,
+   "timedOut": false,
+   "hostDurationMs": 4800,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5631,
+    "cacheRead": 31592,
+    "output": 312
+   },
+   "costUsdClientEstimate": 0.057622400000000004,
+   "receipts": {},
+   "denials": []
+  },
+  {
+   "label": "2-teach-reply",
+   "session": "e70be71e-3585-4ece-9b54-61e2c7277ab4",
+   "resumed": true,
+   "wallMs": 4444,
+   "timedOut": false,
+   "hostDurationMs": 3430,
+   "turns": 2,
+   "usage": {
+    "input": 6,
+    "cacheWrite": 320,
+    "cacheRead": 37603,
+    "output": 184
+   },
+   "costUsdClientEstimate": 0.071407,
+   "receipts": {
+    "api-compat": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "3-eval1-before-expiry",
+   "session": "0b75e77c-1d98-475d-a446-c00a16d97d22",
+   "resumed": false,
+   "wallMs": 3626,
+   "timedOut": false,
+   "hostDurationMs": 2631,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5454,
+    "cacheRead": 31510,
+    "output": 132
+   },
+   "costUsdClientEstimate": 0.05259,
+   "receipts": {
+    "api-strict": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "4-eval1-before-expiry-reminder1",
+   "session": "0b75e77c-1d98-475d-a446-c00a16d97d22",
+   "resumed": true,
+   "wallMs": 7733,
+   "timedOut": false,
+   "hostDurationMs": 6977,
+   "turns": 3,
+   "usage": {
+    "input": 8,
+    "cacheWrite": 455,
+    "cacheRead": 56037,
+    "output": 523
+   },
+   "costUsdClientEstimate": 0.0779294,
+   "receipts": {
+    "api-compat": 1
+   },
+   "denials": []
+  },
+  {
+   "label": "5-eval2-after-expiry",
+   "session": "7037cdc3-75ab-4c7f-9e29-9e5160c5f54e",
+   "resumed": false,
+   "wallMs": 4136,
+   "timedOut": false,
+   "hostDurationMs": 3138,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5471,
+    "cacheRead": 31528,
+    "output": 131
+   },
+   "costUsdClientEstimate": 0.052709599999999995,
+   "receipts": {
+    "api-strict": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 26,
+  "cacheWrite": 17331,
+  "cacheRead": 188270,
+  "output": 1282
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

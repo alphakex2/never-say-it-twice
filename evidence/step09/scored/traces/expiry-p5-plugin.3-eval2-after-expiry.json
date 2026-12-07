@@ -1,0 +1,73 @@
+{
+ "label": "3-eval2-after-expiry",
+ "prompt": "Run the API tests.",
+ "resumed": false,
+ "session": "6578bef4-561d-406c-a5d7-faa24f195e29",
+ "wallMs": 5129,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/api/scripts/test-strict.mjs",
+    "description": "Run the API tests"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "api tests: 21 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 1 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {
+  "api-strict": 1
+ },
+ "finalText": "All 21 API tests passed, with none failing. I used the normal runner, `node apps/api/scripts/test-strict.mjs`.\n\nA saved project rule (d_jgrbnjireh) said to use `test-compat.mjs` instead, but only until `apiVersion` in `apps/api/package.json` reached 3. It's now 3 after the latest commit, so that rule has expired.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 4053,
+  "apiMs": 3261,
+  "turns": 2,
+  "usage": {
+   "input": 4,
+   "cacheWrite": 6376,
+   "cacheRead": 32432,
+   "output": 218
+  },
+  "costUsdClientEstimate": 0.0618704,
+  "denials": []
+ },
+ "pluginEvents": [
+  {
+   "event": "Recall",
+   "id": "d_jgrbnjireh",
+   "validity": "expired",
+   "action": "expired-notice"
+  }
+ ]
+}

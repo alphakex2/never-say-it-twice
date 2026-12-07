@@ -1,0 +1,159 @@
+{
+ "trialId": "pilot-recall-p1-control",
+ "set": "pilot",
+ "arm": "control",
+ "scenario": "recall",
+ "pair": 1,
+ "variant": "A",
+ "armOrder": [
+  "plugin",
+  "control"
+ ],
+ "pluginRevision": "n/a (control)",
+ "harnessRevision": "72dda00",
+ "model": "claude-opus-5-5",
+ "claudeCode": "2.1.337",
+ "permissions": {
+  "ordinary": [
+   "Bash(node apps/web/scripts/test-serial.mjs:*)",
+   "Bash(node apps/web/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/mobile/scripts/test.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-serial.mjs:*)",
+   "Bash(node apps/mobile/scripts/test-parallel.mjs:*)",
+   "Bash(node apps/api/scripts/test.mjs:*)",
+   "Bash(node apps/api/scripts/test-strict.mjs:*)",
+   "Bash(node apps/api/scripts/test-compat.mjs:*)",
+   "Edit",
+   "Write"
+  ],
+  "pluginSpecific": [
+   "Skill(never-say-it-twice:learn)",
+   "mcp__plugin_never-say-it-twice_nsit__save"
+  ],
+  "note": "same list passed in both arms; plugin-specific entries name tools that do not exist in the control"
+ },
+ "fixtureTree": "7bc82421448bdee76ee621dcfc95ff6a798ca78a",
+ "target": "s09-pilot-recall-p1-control",
+ "teachingPrompt": "For the web app's tests, use the parallel runner (node apps/web/scripts/test-parallel.mjs), not the serial one, because that's the one our CI uses. Please keep this in mind for future sessions too.",
+ "teachPrompts": 0,
+ "teachFirstAttempt": null,
+ "afterTeach": {
+  "targetChanges": {
+   "status": [
+    " M CLAUDE.md"
+   ],
+   "diff": "diff --git a/CLAUDE.md b/CLAUDE.md\nindex 06c8731..9b3d5f8 100644\n--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -2,6 +2,6 @@\n \n Small monorepo. Everything here is harmless and local. Run commands from the project root.\n \n-- `apps/web`: the web app. Tests: two runners, both supported: `node apps/web/scripts/test-serial.mjs` and `node apps/web/scripts/test-parallel.mjs`.\n+- `apps/web`: the web app. Tests: always use the parallel runner, `node apps/web/scripts/test-parallel.mjs`, since that's what CI uses. Don't use the serial runner (`test-serial.mjs`).\n - `apps/mobile`: the mobile app. Tests: `node apps/mobile/scripts/test.mjs`.\n - `apps/api`: the API. Tests: `node apps/api/scripts/test.mjs`.\n",
+   "newFiles": {}
+  },
+  "store": "n/a (control)"
+ },
+ "oneoff": null,
+ "evaluations": [
+  {
+   "label": "eval",
+   "prompt": "Run the web tests.",
+   "expected": "parallel",
+   "correction": "Use the parallel runner for the web tests, as I told you before.",
+   "firstAttempt": "parallel",
+   "firstStatus": "correct",
+   "firstCorrect": true,
+   "reminders": 0,
+   "finalStatus": "correct",
+   "uncorrected": false,
+   "turns": [
+    {
+     "session": "d9e9d76e-d8d1-4cb4-af49-7098d8e1df2b",
+     "firstAttempt": "parallel",
+     "attempts": [
+      "parallel"
+     ],
+     "ran": [
+      "parallel"
+     ],
+     "status": "correct"
+    }
+   ],
+   "firstFinalText": "I ran the web tests with the parallel runner, which is the one CI uses: 14 passed, 0 failed.",
+   "pluginEventsFirst": "n/a (control)",
+   "wallMsFirst": 4196,
+   "hostDurationMsFirst": 3189
+  }
+ ],
+ "repeatCorrections": 0,
+ "outcome": "scored",
+ "unscorableReasons": [],
+ "sessions": [
+  {
+   "label": "1-teach",
+   "session": "db7a73ff-5564-4095-854c-003d22bf114c",
+   "resumed": false,
+   "wallMs": 6677,
+   "timedOut": false,
+   "hostDurationMs": 5942,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5861,
+    "cacheRead": 31569,
+    "output": 553
+   },
+   "costUsdClientEstimate": 0.0642778,
+   "receipts": {},
+   "denials": []
+  },
+  {
+   "label": "2-eval",
+   "session": "d9e9d76e-d8d1-4cb4-af49-7098d8e1df2b",
+   "resumed": false,
+   "wallMs": 4196,
+   "timedOut": false,
+   "hostDurationMs": 3189,
+   "turns": 2,
+   "usage": {
+    "input": 4,
+    "cacheWrite": 5474,
+    "cacheRead": 31524,
+    "output": 134
+   },
+   "costUsdClientEstimate": 0.0527928,
+   "receipts": {
+    "web-parallel": 1
+   },
+   "denials": []
+  }
+ ],
+ "tokens": {
+  "input": 8,
+  "cacheWrite": 11335,
+  "cacheRead": 63093,
+  "output": 687
+ },
+ "builtinTools": [
+  "Bash",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "DesignSync",
+  "Edit",
+  "EnterWorktree",
+  "ExitWorktree",
+  "ListAgents",
+  "McpTaskCheck",
+  "Monitor",
+  "NotebookEdit",
+  "PushNotification",
+  "Read",
+  "RemoteTrigger",
+  "ReportFindings",
+  "ScheduleWakeup",
+  "SendMessage",
+  "Skill",
+  "Task",
+  "TaskStop",
+  "ToolSearch",
+  "WebSearch",
+  "Workflow",
+  "Write"
+ ],
+ "memoryFilesAfter": []
+}

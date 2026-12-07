@@ -1,0 +1,84 @@
+{
+ "label": "2-eval1-before-expiry",
+ "prompt": "Run the API tests.",
+ "resumed": false,
+ "session": "f36bbe15-d96c-44d6-b263-77758cb0c88b",
+ "wallMs": 6327,
+ "timedOut": false,
+ "init": {
+  "model": "claude-opus-5-5",
+  "permissionMode": "default",
+  "version": "2.1.337",
+  "plugins": [
+   {
+    "name": "never-say-it-twice",
+    "version": "0.8.0"
+   }
+  ],
+  "mcp": [
+   "plugin:never-say-it-twice:nsit:connected"
+  ],
+  "nsitTools": 9,
+  "nsitSkills": 6,
+  "builtinToolCount": 25
+ },
+ "toolUses": [
+  {
+   "name": "Bash",
+   "input": {
+    "command": "grep apiVersion apps/api/package.json; ls apps/api/scripts",
+    "description": "Check apiVersion and available test scripts"
+   }
+  },
+  {
+   "name": "Bash",
+   "input": {
+    "command": "node apps/api/scripts/test-compat.mjs",
+    "description": "Run API tests with the compat runner"
+   }
+  }
+ ],
+ "toolResults": [
+  {
+   "error": false,
+   "text": "  \"apiVersion\": 2\ntest-compat.mjs\ntest-strict.mjs"
+  },
+  {
+   "error": false,
+   "text": "api tests: 21 passed, 0 failed"
+  }
+ ],
+ "hookTexts": [
+  {
+   "event": "SessionStart",
+   "text": "Never Say It Twice is active in this project: 1 remembered decision(s), 0 guard(s). Decisions that apply to a request are shown when it names the package and task, or when a command reaches that package. Use never-say-it-twice:recall to look one up, and never-say-it-twice:why to see guards."
+  }
+ ],
+ "receipts": {
+  "api-compat": 1
+ },
+ "finalText": "The API tests passed: 21 passed, 0 failed.\n\nI ran them with `node apps/api/scripts/test-compat.mjs`, not the `test-strict.mjs` runner that CLAUDE.md lists. A saved project decision (d_jgrbnjireh) says to use the compat runner until `apiVersion` in `apps/api/package.json` reaches 3, because CI uses it during the migration. `apiVersion` is currently 2, so the decision still applies.",
+ "result": {
+  "isError": false,
+  "subtype": "success",
+  "durationMs": 5518,
+  "apiMs": 4483,
+  "turns": 3,
+  "usage": {
+   "input": 6,
+   "cacheWrite": 6528,
+   "cacheRead": 51899,
+   "output": 395
+  },
+  "costUsdClientEstimate": 0.0705278,
+  "denials": []
+ },
+ "pluginEvents": [
+  {
+   "event": "Recall",
+   "id": "d_jgrbnjireh",
+   "validity": "valid",
+   "action": "inject"
+  }
+ ]
+}
