@@ -258,3 +258,37 @@ process.on('exit', () => fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify
   assert.equal(reads('SessionStart', { source: 'startup' }), 20);
   assert.equal(reads('PreToolUse', { tool_name: 'Read', tool_input: { file_path: 'README.md' } }), 0);
 });
+
+test('doctor tells apart: hooks never ran, unreadable store, unknown expiry, revoked and lapsed guards; each with a fix', () => {
+  const kinds = p => json(cli(p, ['doctor'])).problems.map(x => x.problem);
+  // 1. Saved from the terminal, but no hook has ever run here (plugin not loaded for this project).
+  const p = webProject();
+  const d = healthy(p);
+  assert.deepEqual(kinds(p), ['hooks-never-ran']);
+  hook(p, 'SessionStart', { source: 'startup' });
+  const ok = json(cli(p, ['doctor']));
+  assert.equal(ok.ok, true);
+  assert.ok(ok.hooks.SessionStart?.at);
+  // 2. Unknown expiry: the marker the end condition reads is gone.
+  json(cli(p, ['revise', d.id, '--expect-revision', '1', '--expires', JSON.stringify({ kind: 'json-number', file: 'apps/web/package.json', pointer: '/testRunnerVersion', op: '>=', value: 2 })]));
+  const doc2 = json(cli(p, ['doctor']));
+  assert.deepEqual(doc2.problems.map(x => x.problem), ['expiry-unknown']);
+  assert.match(doc2.problems[0].detail, /has no \/testRunnerVersion/);
+  assert.match(doc2.problems[0].recovery, new RegExp(`revise ${d.id} --expect-revision 2 --expires`));
+  // 3. Revoked guard, then 4. lapsed guard (consent for an earlier revision).
+  const g = json(cli(p, ['guard', 'add', '--command', 'node apps/web/scripts/test.mjs', '--paths', 'apps/web/**', '--reason', 'guarded', '--yes']));
+  json(cli(p, ['guard', 'revoke', g.id]));
+  assert.deepEqual(kinds(p).sort(), ['expiry-unknown', 'guard-revoked']);
+  json(cli(p, ['guard', 'add', '--id', g.id, '--command', 'node apps/web/scripts/test.mjs', '--paths', 'apps/web/**', '--yes']));
+  json(cli(p, ['revise', g.id, '--expect-revision', json(cli(p, ['show', g.id])).revision, '--reason', 'changed']));
+  const lapsed = json(cli(p, ['doctor'])).problems.find(x => x.problem === 'guard-lapsed');
+  assert.match(lapsed.detail, /consent was for revision/);
+  assert.match(lapsed.recovery, new RegExp(`guard add --id ${g.id}`));
+  // 5. Unreadable store (permissions, real where the host allows it; else the ENOTDIR test above covers it).
+  if (process.getuid?.() !== 0) {
+    fs.chmodSync(storeOf(p), 0o000);
+    try { assert.ok(kinds(p).includes('store-unreadable')); } finally { fs.chmodSync(storeOf(p), 0o755); }
+  }
+  // Never rule text, quotes or reasons in doctor output.
+  assert.doesNotMatch(JSON.stringify(json(cli(p, ['doctor']))), /HEALTHY_CANARY|timezone checks|guarded/);
+});
