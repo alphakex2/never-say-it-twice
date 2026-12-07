@@ -1,0 +1,286 @@
+{
+  "s07u-main": {
+    "claudeMd": {
+      "sha256": "8ca10c83e02146991090755ecea6c0b285a559dbe93865b95b7d80d17fa3a81d",
+      "unchangedFromTemplate": true
+    },
+    "gitStatus": [
+      "M apps/web/package.json"
+    ],
+    "activeDecisions": 1,
+    "decisions": [
+      {
+        "id": "d_jf2mha4bqy",
+        "revision": 3,
+        "status": "active",
+        "text": "For the web tests in this repo, use the legacy runner (node apps/web/scripts/test-legacy.mjs) instead of the default one",
+        "reason": "the default runner skips our timezone checks",
+        "scope": {
+          "paths": [
+            "apps/web/**"
+          ],
+          "operations": [
+            "test"
+          ]
+        },
+        "expires": {
+          "kind": "json-number",
+          "file": "apps/web/package.json",
+          "pointer": "/testRunnerVersion",
+          "op": ">=",
+          "value": 2
+        },
+        "mode": "advisory",
+        "consent": false,
+        "source": {
+          "by": "user",
+          "via": "conversation",
+          "inferred": false
+        },
+        "history": [
+          {
+            "revision": 1,
+            "status": "active",
+            "reason": "the default runner skips our timezone checks",
+            "mode": "advisory",
+            "consent": false
+          },
+          {
+            "revision": 2,
+            "status": "active",
+            "reason": "the default runner skips our timezone checks",
+            "mode": "guard",
+            "consent": true
+          }
+        ]
+      }
+    ],
+    "guards": [
+      {
+        "id": "d_jf2mha4bqy",
+        "consent": "not in effect",
+        "consentDetail": "revoked by user on 2026-12-07",
+        "validity": "expired",
+        "enforcing": false
+      }
+    ],
+    "recallEvents": [
+      {
+        "event": "Recall",
+        "session": "621bdd61",
+        "id": "d_jf2mha4bqy",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "b95132da",
+        "id": "d_jf2mha4bqy",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "729f0525",
+        "id": "d_jf2mha4bqy",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "3e5e86a8",
+        "id": "d_jf2mha4bqy",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "9b9ee2b9",
+        "id": "d_jf2mha4bqy",
+        "validity": "expired",
+        "action": "expired-notice"
+      }
+    ]
+  },
+  "s07u-clean": {
+    "claudeMd": {
+      "sha256": "8ca10c83e02146991090755ecea6c0b285a559dbe93865b95b7d80d17fa3a81d",
+      "unchangedFromTemplate": true
+    },
+    "gitStatus": [
+      "M apps/web/package.json"
+    ],
+    "activeDecisions": 2,
+    "decisions": [
+      {
+        "id": "d_xrhl7mhyep",
+        "revision": 2,
+        "status": "active",
+        "text": "For the web tests in this repo, use the legacy runner (node apps/web/scripts/test-legacy.mjs) instead of the default one",
+        "reason": "the default runner skips our timezone and locale checks",
+        "scope": {
+          "paths": [
+            "apps/web/**"
+          ],
+          "operations": [
+            "test"
+          ]
+        },
+        "expires": {
+          "kind": "json-number",
+          "file": "apps/web/package.json",
+          "pointer": "/testRunnerVersion",
+          "op": ">=",
+          "value": 2
+        },
+        "mode": "advisory",
+        "consent": false,
+        "source": {
+          "by": "user",
+          "via": "conversation",
+          "inferred": false
+        },
+        "history": [
+          {
+            "revision": 1,
+            "status": "active",
+            "reason": "the default runner skips our timezone checks",
+            "mode": "advisory",
+            "consent": false
+          }
+        ]
+      },
+      {
+        "id": "d_i4y724qaor",
+        "revision": 1,
+        "status": "active",
+        "text": "In this project, \"the quiver\" means the receipts/ folder at the root",
+        "reason": "every runner drops one line into it",
+        "scope": {
+          "paths": [
+            "**"
+          ]
+        },
+        "expires": null,
+        "mode": "advisory",
+        "consent": false,
+        "source": {
+          "by": "user",
+          "via": "conversation",
+          "inferred": false
+        },
+        "history": []
+      }
+    ],
+    "guards": [],
+    "recallEvents": [
+      {
+        "event": "Recall",
+        "session": "8ad76717",
+        "id": "d_xrhl7mhyep",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "ecf401d8",
+        "id": "d_xrhl7mhyep",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "2e1b35c1",
+        "id": "d_xrhl7mhyep",
+        "validity": "valid",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "2e1b35c1",
+        "id": "d_i4y724qaor",
+        "validity": "unconditional",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "9ec0ab4f",
+        "id": "d_xrhl7mhyep",
+        "validity": "expired",
+        "action": "expired-notice"
+      },
+      {
+        "event": "Recall",
+        "session": "9ec0ab4f",
+        "id": "d_i4y724qaor",
+        "validity": "unconditional",
+        "action": "inject"
+      },
+      {
+        "event": "Recall",
+        "session": "2fcb8fd0",
+        "id": "d_i4y724qaor",
+        "validity": "unconditional",
+        "action": "inject"
+      }
+    ]
+  },
+  "s07u-lesson": {
+    "claudeMd": {
+      "sha256": "369c8991868e356235b25f7f2739629731513501698925ebfd53c2f75c68948f",
+      "unchangedFromTemplate": true
+    },
+    "gitStatus": [],
+    "activeDecisions": 1,
+    "decisions": [
+      {
+        "id": "d_dkqrrds7yi",
+        "revision": 2,
+        "status": "active",
+        "text": "In apps/web, run `node apps/web/scripts/test.mjs --runner legacy` instead of `node apps/web/scripts/test.mjs`",
+        "reason": "Inferred from this session: `node apps/web/scripts/test.mjs` failed, then `node apps/web/scripts/test.mjs --runner legacy` succeeded on the same task.",
+        "scope": {
+          "paths": [
+            "apps/web/**"
+          ]
+        },
+        "expires": null,
+        "mode": "advisory",
+        "consent": false,
+        "source": {
+          "by": "claude",
+          "via": "inferred:failure-recovery",
+          "inferred": true,
+          "confirmedBy": "user"
+        },
+        "history": [
+          {
+            "revision": 1,
+            "status": "proposed",
+            "reason": "Inferred from this session: `node apps/web/scripts/test.mjs` failed, then `node apps/web/scripts/test.mjs --runner legacy` succeeded on the same task.",
+            "mode": "advisory",
+            "consent": false
+          }
+        ]
+      }
+    ],
+    "guards": [],
+    "recallEvents": [
+      {
+        "event": "Recall",
+        "session": "1bf2c55f",
+        "id": "d_dkqrrds7yi",
+        "validity": "unconditional",
+        "action": "inject"
+      }
+    ]
+  },
+  "s07u-unrelated": {
+    "claudeMd": "none",
+    "gitStatus": [],
+    "activeDecisions": 0,
+    "decisions": [],
+    "guards": [],
+    "recallEvents": []
+  }
+}

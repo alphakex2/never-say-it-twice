@@ -226,6 +226,7 @@ node scripts/nsit.mjs guard clear
 |---|---|
 | Runtime | Node.js, on `PATH` as `node`. Development runtime: Node 22.16. Minimum supported version not set yet. |
 | Windows 11 | Verified headless (`-p`) with Claude Code 2.1.337 (demo runs: `evidence/step07/`); the interactive terminal is not yet verified. `./try-plugin` and `./check` are bash scripts and need Git Bash. |
+| Ubuntu 24.04 on WSL 2 | Verified headless (`-p`) with Claude Code 2.1.337 on 0.7.1 (demo runs: `evidence/step07-ubuntu/`); interactive terminal and native (non-WSL) Linux not yet verified. Claude uses Bash here, so allow `Bash(...)` entries. |
 | macOS | Unverified: no real run yet. |
 | Dependencies | None beyond Node's standard library (no `node:sqlite`). |
 

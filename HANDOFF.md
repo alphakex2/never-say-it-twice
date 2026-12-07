@@ -26,7 +26,7 @@ plugin docs are `solution/README.md`.
   are re-told when their evidence changes.
 - **Expiry:** unconditional / valid / expired / unknown (missing file, malformed JSON, missing field, non-number,
   a stored date, an unrecognised kind). Unknown withholds guidance and suspends a guard.
-- **Tests:** `node --test "solution/tests/*.test.mjs"`, 38 tests.
+- **Tests:** `node --test "solution/tests/*.test.mjs"`, 39 tests (39/39 on Ubuntu/WSL 2 at 2dcce6f; Windows last ran 38/38 at 30a624e).
 - **Revise (Step 07):** MCP tool `revise` changes a saved rule's text, reason or end condition in conversation
   (quote-checked, same id, history kept, guard consent lapses); the `learn` skill uses it instead of saving a second rule.
 - **Evidence:** `evidence/step05/`, `evidence/step06/` and `evidence/step07/` (the six-criterion demo, its script
@@ -43,7 +43,9 @@ plugin docs are `solution/README.md`.
 - `./try-plugin <target> -p "<one utterance>" --output-format stream-json --verbose`: a fresh launch each time.
 - In `-p` mode, allow exactly what the run needs (table in `solution/README.md`), e.g.
   `--allowedTools "Skill(never-say-it-twice:learn)" "mcp__plugin_never-say-it-twice_nsit__save"`. On Windows,
-  Claude usually runs commands with **PowerShell**, so allow `PowerShell(cmd:*)` as well as `Bash(cmd:*)`.
+  Claude usually runs commands with **PowerShell**, so allow `PowerShell(cmd:*)` as well as `Bash(cmd:*)`. On Linux (Ubuntu/WSL 2) Claude used Bash for every command.
+- On this WSL setup `claude` lives in `~/.local/bin`, which the default shell PATH lacks: add it first. The Windows
+  PATH is appended through interop (`/mnt/c/...`); check `command -v claude node git` resolve to Linux files.
 - Multi-turn: read `session_id` from the `init` line of the stream-json output and pass `--resume <id>`. The
   output also contains `try-plugin`'s banner lines, so parse only lines starting with `{`.
 - Check results from outside the session (`nsit.mjs show <id> --project <target>`), not from Claude's answer.
@@ -98,9 +100,24 @@ evidence table, demo script). Targets `<trials>/s07-main`, `s07-lesson`, `s07-cl
 found and fixed: no way to revise a rule in conversation (added `revise`). Still unverified: interactive terminal,
 macOS; the injected hook text isn't in Claude Code's stream (diagnostics and Claude's answers stand in for it).
 
+## Step 07 on Ubuntu 24.04 / WSL 2 (done)
+
+All six criteria replayed headless on **2dcce6f** with the same utterances and permissions: see
+`evidence/step07-ubuntu/README.md` (targets `<trials>/s07u-main`, `s07u-lesson`, `s07u-clean`, `s07u-unrelated`).
+Same outcome as Windows; the plugin denial was seen in its Bash form. One Linux bug found and fixed first: the guard
+resolved PowerShell backslash paths with Node's `path`, which splits on `\` only on Windows, so on Linux
+`Set-Location apps\web; node .\scripts\test.mjs` was not denied (2 tests failed). Fix and regression test in
+2dcce6f (plugin 0.7.1). `evidence/step07/run-trial.mjs` now derives the host label, takes `--out` (Ubuntu runs go
+to `evidence/step07-ubuntu/`), never overwrites a trace, and cleans home paths with boundaries (`/root`, `/home/x`,
+Windows homes, `file://`). Seen on both hosts, not fixed: recall doesn't say a lesson was confirmed, so Claude called a
+confirmed lesson "inferred" (c5c).
+
+Coverage: Windows 11 headless and Ubuntu 24.04/WSL 2 headless verified; interactive terminal (either), native Linux
+and macOS **unverified**.
+
 ## Next: Step 08
 
 Not started. Open: the interactive terminal run (and its permission prompts for `save`, `revise`, `confirm`),
-macOS, marketplace owner, minimum Node version, license, the hand-in root README (./check FAIL until then). From
+macOS, rerunning the suite on Windows at 2dcce6f, the recall line for confirmed lessons, marketplace owner, minimum Node version, license, the hand-in root README (./check FAIL until then). From
 Step 06: opaque forms that don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry
 deferred; with a package's package.json missing, that package isn't detected for recall either.
