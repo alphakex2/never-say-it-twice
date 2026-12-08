@@ -25,8 +25,9 @@ session.
 You need Claude Code (tested: 2.1.337) and Node.js on `PATH` as `node` (tested: 22.16 and 22.23; no other
 dependencies). The plugin makes no network calls.
 
-**From GitHub** (once this repo is public at `alphakex2/never-say-it-twice`; this remote command is **not yet
-verified**, because the repo was not published when it was written):
+**From GitHub** (`alphakex2/never-say-it-twice`). This exact command was verified on 2026-12-08 from a fresh Claude
+Code config, while the repo was still private, at c4f7730 (plugin 0.8.0). Version 0.8.1 has not been installed
+from GitHub yet; it was verified from a local clone ([Step 12](evidence/step12/README.md)):
 
 ```text
 /plugin install never-say-it-twice --marketplace alphakex2/never-say-it-twice
@@ -41,7 +42,7 @@ or in two steps: `/plugin marketplace add alphakex2/never-say-it-twice`, then
 git clone <this repo> ~/never-say-it-twice
 claude plugin marketplace add ~/never-say-it-twice
 claude plugin install never-say-it-twice@never-say-it-twice
-claude plugin list          # never-say-it-twice@never-say-it-twice, Version: 0.8.0, enabled
+claude plugin list          # never-say-it-twice@never-say-it-twice, Version: 0.8.1, enabled
 ```
 
 Restart Claude Code after installing. A new session has the six skills (`never-say-it-twice:learn`, `remember`,
@@ -109,7 +110,7 @@ Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-
 6. Optional guard: in a normal terminal (not inside Claude), approve one, then revoke it and keep the advice:
 
    ```bash
-   N=~/.claude/plugins/cache/never-say-it-twice/never-say-it-twice/0.8.0/scripts/nsit.mjs
+   N=~/.claude/plugins/cache/never-say-it-twice/never-say-it-twice/0.8.1/scripts/nsit.mjs
    node $N list --project ~/nsit-demo                      # note the decision id
    node $N guard add --id <id> --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
      --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks' \
@@ -133,7 +134,9 @@ Everything stays on your machine, in one folder per project:
 It holds one JSON file per decision (rule, reason, scope, end condition, your quoted words, revisions), a
 diagnostics log with ids and states only (no prompts, commands or paths), salted hashes of your recent message
 sentences (no text) used to check that a saved quote is really yours, and short-lived session state. Secrets are
-replaced with `[redacted]` before anything is written. The project's `CLAUDE.md` is never edited. Full list:
+replaced with `[redacted]` before anything is written: known token formats, values of secret-sounding names
+(`*_KEY`, `*_TOKEN`, `*_SECRET`, `*_DSN`, passwords) and long opaque values that mix upper case, lower case and digits.
+Detection is by pattern, so a secret of another shape could still be kept: don't put secrets in rules. The project's `CLAUDE.md` is never edited. Full list:
 [`solution/README.md`, "What it writes, and where"](solution/README.md#what-it-writes-and-where).
 
 - **One decision:** `/never-say-it-twice:forget <id>` (or `node <nsit.mjs> forget <id>`): deletes the file, its
@@ -186,8 +189,8 @@ at 8f52aee** against the challenge's isolated no-plugin control (the same `./try
 - n = 5 per scenario on one fixture: counts, not reliability estimates. Enforcement (approved guards) was not part
   of the comparison; Steps 06–08 cover it.
 
-The release adds only metadata (author, license, repository, an empty `network.hosts`) to the plugin manifest;
-the plugin's runtime code is unchanged from 8f52aee.
+The measurements above are of 0.8.0 (runtime code of 8f52aee). 0.8.1 changes only secret redaction, after a
+real-host test stored an opaque `.env` value a user insisted on keeping ([Step 12](evidence/step12/README.md)).
 
 ## Where it was tested
 

@@ -1,6 +1,6 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Version 0.8.0.** Install and demo: the root
+A Claude Code plugin that gives Claude a project memory. **Version 0.8.1.** Install and demo: the root
 [`README.md`](../README.md). It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
 recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
@@ -196,8 +196,10 @@ Examples of each, from real runs (two with a real permission error as an unprivi
 `evidence/step08/doctor-cases.md`.
 
 The plugin never edits the project's `CLAUDE.md` and makes no network calls. Secrets (API keys, tokens,
-`KEY=value` for secret-looking names, credentials in URLs, private keys) are replaced with `[redacted]` before
-anything is written.
+`NAME=value` where a segment of the name is secret-sounding (`key`, `token`, `secret`, `password`, `dsn`, `auth`,
+`signing`, ...), credentials in URLs, private keys, and bare opaque values of 20+ characters with at least two upper-case
+letters, two lower-case letters and two digits) are replaced with `[redacted]` before anything is written. Detection is
+by pattern: a secret of another shape could still be stored.
 
 ## Decision record
 
