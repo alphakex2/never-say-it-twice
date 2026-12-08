@@ -56,8 +56,18 @@ export function lessonScope(projectDir, cwd, command, shell = 'bash') {
 }
 
 const pendingFile = storeDir => path.join(storeDir, 'pending-failure.json');
+// An entry an older version wrote may hold a value current redaction removes (0.8.0 kept bare opaque arguments). It
+// is only a hint kept ten minutes, so such an entry is dropped rather than repaired.
+const safeEntries = p => Object.fromEntries(Object.entries(p && typeof p === 'object' ? p : {})
+  .filter(([, v]) => v && typeof v.command === 'string' && typeof v.ts === 'string' && redact(v.command) === v.command));
 function loadPending(storeDir) {
-  try { return JSON.parse(fs.readFileSync(pendingFile(storeDir), 'utf8')); } catch { return {}; }
+  try { return safeEntries(JSON.parse(fs.readFileSync(pendingFile(storeDir), 'utf8'))); } catch { return {}; }
+}
+// Session start: rewrite the file without unsafe or expired entries (removed when none is left). Throws if the store
+// cannot be written; the caller reports nothing and the entry stays on disk until a later write succeeds.
+export function cleanPending(storeDir) {
+  if (!fs.existsSync(pendingFile(storeDir))) return;
+  withLock(storeDir, 'pending', () => savePending(storeDir, loadPending(storeDir)), { timeoutMs: 500 });
 }
 function savePending(storeDir, p) {
   const live = Object.fromEntries(Object.entries(p).filter(([, v]) => Date.now() - Date.parse(v.ts) < PENDING_MS));

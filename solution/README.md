@@ -1,6 +1,6 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Version 0.8.2.** Install and demo: the root
+A Claude Code plugin that gives Claude a project memory. **Version 0.8.3.** Install and demo: the root
 [`README.md`](../README.md). It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
 recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
@@ -137,7 +137,9 @@ Inside the store:
 - `prompts.json`: a random salt and, per recent message, salted SHA-256 hashes of its sentences. No text. Newest
   50 messages, at most 12 hours old.
 - `pending-failure.json`: the last failed shell command per session (secrets redacted), kept 10 minutes at most,
-  removed once paired with a recovery or expired.
+  removed once paired with a recovery or expired. An entry an older version wrote that current redaction would
+  change is never used, and is dropped at the next session start (or at the next failure or recovery, if the store
+  could not be written then).
 - `rejected.json`: hashes of command pairs you rejected as lessons, so they aren't proposed again. No text.
 - `sessions.json`: per session (8-character prefix), which decision ids it has been told and in which state
   (`valid:1`, `expired:2`, or `unknown:<reason>`, where the reason names the project-relative marker file). No rule

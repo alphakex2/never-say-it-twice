@@ -30,7 +30,7 @@ import {
   confirmDecision, rejectDecision,
 } from './lib/store.mjs';
 import { recordPrompt } from './lib/prompts.mjs';
-import { noteFailure, noteSuccess } from './lib/lessons.mjs';
+import { noteFailure, noteSuccess, cleanPending } from './lib/lessons.mjs';
 import { describe, why as whyText } from './lib/ops.mjs';
 import { evaluate, inForce } from './lib/expiry.mjs';
 import { guardVerdict, consentStatus, realish } from './lib/guard.mjs';
@@ -222,6 +222,7 @@ async function runHook(event) {
   }
   if (event === 'SessionStart') {
     sweepTemp(storeDir);
+    try { cleanPending(storeDir); } catch { /* read-only or busy store: retried at the next start or failure */ }
     const every = listDecisions(storeDir, { statuses: ['active', 'proposed'] });
     const active = every.filter(d => d.status === 'active');
     const guards = active.filter(d => d.enforcement?.consent && inForce(evaluate(d, projectDir))).length;
