@@ -130,3 +130,31 @@ test('a legacy record that cannot be cleaned is withheld with a content-free rec
   assert.equal(json(cli(p, ['forget', SECRET_ID])).forgotten, true);
   assert.deepEqual(hits(store, key), []);
 });
+
+// Step 15: pending-failure.json written by 0.8.0 kept a failed command's bare opaque argument verbatim, and 0.8.1/0.8.2
+// left that entry in place for up to ten minutes. It is only a hint, so an entry current redaction would change is
+// discarded, at session start and whenever the file is read.
+test('a legacy pending failure holding a value is discarded at session start; fresh and benign failures still teach', () => {
+  const key = opaque();
+  const { p, store } = legacyProject(key);
+  fs.rmSync(path.join(store, 'decisions'), { recursive: true });
+  const pf = path.join(store, 'pending-failure.json');
+  fs.writeFileSync(pf, JSON.stringify({ 'old-session': { ts: new Date().toISOString(), command: `node packages/payments/scripts/sandbox-check.mjs --signature ${key}` } }, null, 2) + '\n');
+  hook(p, 'SessionStart', { source: 'startup', session_id: 'new' });
+  assert.deepEqual(hits(store, key), [], 'no store file holds the value right after the session start');
+  assert.ok(!fs.existsSync(pf), 'the only (unsafe) entry is gone, and with it the file');
+  // A fresh failure with a value: stored redacted.
+  const k2 = opaque();
+  hook(p, 'PostToolUseFailure', { session_id: 'a', tool_name: 'Bash', tool_input: { command: `node packages/payments/scripts/sandbox-check.mjs --signature ${k2}` }, error: 'Exit code 1' });
+  assert.deepEqual(hits(store, k2), []);
+  // A benign failure and its recovery still produce a useful proposal.
+  const fail = 'node packages/payments/scripts/sandbox-check.mjs --reporter dot';
+  hook(p, 'PostToolUseFailure', { session_id: 'b', tool_name: 'Bash', tool_input: { command: fail }, error: 'Exit code 1' });
+  const ok = hook(p, 'PostToolUse', { session_id: 'b', tool_name: 'Bash', tool_input: { command: 'node packages/payments/scripts/sandbox-check.mjs --sandbox --reporter dot' }, tool_response: { stdout: 'ok' } });
+  assert.match(ok.stdout, /drafted a lesson/);
+  const proposed = json(cli(p, ['list', '--proposed']));
+  assert.equal(proposed.length, 1);
+  assert.equal(proposed[0].evidence.failed, fail);
+  assert.equal(proposed[0].evidence.succeeded, 'node packages/payments/scripts/sandbox-check.mjs --sandbox --reporter dot');
+  assert.deepEqual(hits(store, key).concat(hits(store, k2)), []);
+});
