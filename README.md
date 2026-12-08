@@ -138,17 +138,22 @@ neither).
 4. Ask "Why do the web tests have to use the legacy runner?" → the reason, scope and end condition, and that it
    still applies. "Show me who made that decision and when." → after you allow the plugin's `recall` skill: by
    you, your quoted words, the date. Quit (`/exit`).
-5. Optional guard, with `testRunnerVersion` still at 1 (an expired rule's guard is off). In the Ubuntu shell, still
-   in `~/nsit-demo`, with `N` set as in [Install](#install):
+5. Optional guard, with `testRunnerVersion` still at 1 (an expired rule's guard is off). Run this in your Ubuntu
+   shell from the demo folder. If you use a custom Claude config, export CLAUDE_CONFIG_DIR first.
 
    ```bash
-   node "$N" list --project .                             # the saved decision
-   ID=$(node "$N" list --project . | node -e 'console.log(JSON.parse(require("fs").readFileSync(0))[0].id)')
-   echo "$ID"
-   node "$N" guard add --id "$ID" --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
-     --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks' \
-     --project . --yes
-   node "$N" guard list --project .                       # "enforcing": true
+   N="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/cache/never-say-it-twice/never-say-it-twice/0.8.3/scripts/nsit.mjs"
+   test -f "$N" && echo "found" || echo "not found"
+   if test -f "$N"; then
+     node "$N" list --project .                           # the saved decision
+     ID=$(node "$N" list --project . | node -e 'console.log(JSON.parse(require("fs").readFileSync(0))[0].id)')
+     node "$N" guard add --id "$ID" --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
+       --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks' \
+       --project . --yes > /dev/null
+     node "$N" guard list --project . | grep '"enforcing"'  # "enforcing": true
+   else
+     echo "Check the installed version (claude plugin list) and your Claude config folder; see Install."
+   fi
    ```
 
    `--project .` means "the current folder", here `~/nsit-demo`. Run `claude` and ask "Run node
