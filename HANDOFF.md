@@ -184,3 +184,10 @@ cabed14 (0.8.1, installed from a local clone; not pushed). Secret: an opaque `.e
 stored verbatim by `revise` on 0.8.0; fixed in `lib/redact.mjs` (secret-sounding name segments, bare opaque values),
 regression `tests/secrets.test.mjs` (fails at a1c2d7b, passes at cabed14). Moved script: Claude found the move itself;
 the plugin does not check files a rule names (disclosed limitation; a recall-time existence check is the next step).
+
+## Step 13: 0.8.1 published privately and installed from GitHub (done)
+
+See `evidence/step13/README.md`. Pushed 6dd0b8d (fast-forward from c4f7730; repo still private). The README's
+`/plugin install` line installed 0.8.1 at 6dd0b8d in a fresh config. A rerun of the signing-key canary against that
+copy found 0 store hits at every stage. Upgrade: records written by 0.8.0 are not re-redacted, and are still recalled
+and shown; `forget` is the cleanup (documented). Runtime commit tested: cabed14.

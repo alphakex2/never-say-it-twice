@@ -25,9 +25,9 @@ session.
 You need Claude Code (tested: 2.1.337) and Node.js on `PATH` as `node` (tested: 22.16 and 22.23; no other
 dependencies). The plugin makes no network calls.
 
-**From GitHub** (`alphakex2/never-say-it-twice`). This exact command was verified on 2026-12-08 from a fresh Claude
-Code config, while the repo was still private, at c4f7730 (plugin 0.8.0). Version 0.8.1 has not been installed
-from GitHub yet; it was verified from a local clone ([Step 12](evidence/step12/README.md)):
+**From GitHub** (`alphakex2/never-say-it-twice`). This exact command was verified on 2026-12-08 in an interactive
+session with a fresh Claude Code config, while the repo was still private. It installed plugin **0.8.1** from commit
+6dd0b8d ([Step 13](evidence/step13/README.md)):
 
 ```text
 /plugin install never-say-it-twice --marketplace alphakex2/never-say-it-twice
@@ -136,7 +136,12 @@ diagnostics log with ids and states only (no prompts, commands or paths), salted
 sentences (no text) used to check that a saved quote is really yours, and short-lived session state. Secrets are
 replaced with `[redacted]` before anything is written: known token formats, values of secret-sounding names
 (`*_KEY`, `*_TOKEN`, `*_SECRET`, `*_DSN`, passwords) and long opaque values that mix upper case, lower case and digits.
-Detection is by pattern, so a secret of another shape could still be kept: don't put secrets in rules. The project's `CLAUDE.md` is never edited. Full list:
+Detection is by pattern, so a secret of another shape could still be kept: don't put secrets in rules. The pattern
+cases are covered by unit tests (`solution/tests/secrets.test.mjs`), and one `.env`-style signing key and one GitHub-style
+token by real-host canary runs ([Step 12](evidence/step12/README.md), [Step 13](evidence/step13/README.md)).
+**Upgrading from 0.8.0:** redaction applies to new writes only. A record 0.8.0 already stored is not rewritten, is
+still recalled and shown as it was, and a revise keeps its old text in the history. If one might hold a secret, use
+`/never-say-it-twice:forget <id>` (or `nsit forget <id>`) and save the rule again. The project's `CLAUDE.md` is never edited. Full list:
 [`solution/README.md`, "What it writes, and where"](solution/README.md#what-it-writes-and-where).
 
 - **One decision:** `/never-say-it-twice:forget <id>` (or `node <nsit.mjs> forget <id>`): deletes the file, its
@@ -192,11 +197,18 @@ at 8f52aee** against the challenge's isolated no-plugin control (the same `./try
 The measurements above are of 0.8.0 (runtime code of 8f52aee). 0.8.1 changes only secret redaction, after a
 real-host test stored an opaque `.env` value a user insisted on keeping ([Step 12](evidence/step12/README.md)).
 
+## Known limitations
+
+- **Moved files are not detected.** A rule that names a script still reads as in force after the script moves, as long
+  as its end condition holds. In the Step 12 test Claude noticed the move itself, ran the new path and asked before
+  updating the rule, but the plugin raised no warning ([Step 12](evidence/step12/README.md)).
+- **Secret detection is by pattern**, and old 0.8.0 records are not cleaned (see above).
+
 ## Where it was tested
 
 | Platform | Status |
 |---|---|
-| Ubuntu 24.04 on WSL 2 | Headless (`-p`) runs of every job ([Step 07](evidence/step07-ubuntu/README.md), [Step 08](evidence/step08/README.md), [Step 09](evidence/step09/README.md)); marketplace install, demo, disable/enable/uninstall and data removal from a clean config ([Step 10](evidence/step10/README.md)); 54/54 tests. Interactive terminal: teach, why, guard deny and revoke-keeps-advice in a real TTY driven through tmux, not yet watched by a person ([Step 10](evidence/step10/README.md)). |
+| Ubuntu 24.04 on WSL 2 | Headless (`-p`) runs of every job ([Step 07](evidence/step07-ubuntu/README.md), [Step 08](evidence/step08/README.md), [Step 09](evidence/step09/README.md)); marketplace install, demo, disable/enable/uninstall and data removal from a clean config ([Step 10](evidence/step10/README.md)); 54/54 tests. Interactive terminal: teach, why, guard deny and revoke-keeps-advice in a real TTY driven through tmux, not yet watched by a person ([Step 10](evidence/step10/README.md)). 0.8.1: 56/56 tests; moved-script and secret-canary runs ([Step 12](evidence/step12/README.md)); install from GitHub with the README command in an interactive session, canary rerun and upgrade check ([Step 13](evidence/step13/README.md)). |
 | Windows 11 | Older evidence: headless demo on 524c7f5/30a624e (plugin 0.6.0/0.7.0), 38/38 tests then ([Step 07](evidence/step07/README.md)). Not rerun on 0.8.0. |
 | macOS, native Linux | Not verified. |
 

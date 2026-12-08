@@ -199,7 +199,9 @@ The plugin never edits the project's `CLAUDE.md` and makes no network calls. Sec
 `NAME=value` where a segment of the name is secret-sounding (`key`, `token`, `secret`, `password`, `dsn`, `auth`,
 `signing`, ...), credentials in URLs, private keys, and bare opaque values of 20+ characters with at least two upper-case
 letters, two lower-case letters and two digits) are replaced with `[redacted]` before anything is written. Detection is
-by pattern: a secret of another shape could still be stored.
+by pattern: a secret of another shape could still be stored. Redaction applies when a record is written. A record that
+0.8.0 or earlier stored is not rewritten by an upgrade, is still recalled and shown as stored, and a revise keeps its
+old text in `history`. To remove it, use `forget`.
 
 ## Decision record
 
