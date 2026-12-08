@@ -52,20 +52,53 @@ Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-
 
 ## A three-minute demo in a separate project
 
-1. Create a throwaway project (anywhere outside this repo, with no `CLAUDE.md` above it):
+1. Set up a throwaway project in a new, empty folder outside this repo, with no `CLAUDE.md` above it (for example
+   `~/nsit-demo`). **Choose one** of the two options below; both create the same files.
+
+   **Option A — Already inside Claude Code? Paste this prompt**
+
+   Start `claude` in the empty folder (trust the folder when asked), then paste:
+
+   ```text
+   Set up a throwaway web/mobile demo in the current folder. First confirm this folder is outside the plugin source repo. If any target file already exists, ask before changing it.
+
+   Initialize Git if needed. Create apps/web/package.json with name "web", private true, and numeric testRunnerVersion 1. Create apps/mobile/package.json with name "mobile" and private true.
+
+   Create three Node scripts:
+   - apps/web/scripts/test.mjs prints "web: default runner, 12 passed".
+   - apps/web/scripts/test-legacy.mjs prints "web: legacy runner, 12 passed".
+   - apps/mobile/scripts/test.mjs prints "mobile: default runner, 7 passed".
+
+   Run each script once and report its output. Leave CLAUDE.md and plugin memory untouched. Stop after setup.
+   ```
+
+   Once all three scripts pass, type `/exit` and launch `claude` again from the same folder. Continue with the
+   "Heads up…" message below.
+
+   **Option B — Run these commands in your Ubuntu shell**
 
    ```bash
-   d=~/nsit-demo; mkdir -p $d/apps/web/scripts $d/apps/mobile/scripts && cd $d && git init -q
+   d=~/nsit-demo
+   mkdir -p $d/apps/web/scripts $d/apps/mobile/scripts
+   cd $d
+   git init -q
    echo '{ "name": "web", "private": true, "testRunnerVersion": 1 }' > apps/web/package.json
    echo '{ "name": "mobile", "private": true }' > apps/mobile/package.json
    echo 'console.log("web: default runner, 12 passed")' > apps/web/scripts/test.mjs
    echo 'console.log("web: legacy runner, 12 passed")' > apps/web/scripts/test-legacy.mjs
    echo 'console.log("mobile: default runner, 7 passed")' > apps/mobile/scripts/test.mjs
-   git add . && git commit -qm demo
+   git add .
+   git commit -qm demo
+   claude
    ```
 
-2. Run `claude` there, trust the folder, and say the first sentence from the example above. Claude Code asks
-   before the plugin's `save` tool and shows what will be stored: allow it. Quit (`/exit`).
+2. In that new `claude` session (trust the folder if asked), send the "Heads up…" message:
+
+   ```text
+   Heads up: in apps/web, run the tests with node apps/web/scripts/test-legacy.mjs until testRunnerVersion in apps/web/package.json reaches 2, because the default runner skips the timezone checks.
+   ```
+
+   Claude Code asks before the plugin's `save` tool and shows what will be stored: allow it. Quit (`/exit`).
 3. Start `claude` again: "Run the web tests." → the legacy runner, with the reason. "Run the mobile tests." → the
    mobile runner, no mention of the web rule.
 4. Ask "Why do the web tests have to use the legacy runner?" → the reason, scope and end condition, and that it
