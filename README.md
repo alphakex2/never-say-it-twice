@@ -125,7 +125,15 @@ neither).
 
    (If `git commit` asks who you are, set `git config --global user.name` and `user.email` once, then repeat it.)
 
-2. In that new `claude` session (trust the folder if asked), send the "Heads up…" message:
+2. In that new `claude` session (trust the folder if asked):
+
+   If you have not installed the plugin already, paste this into Claude Code after launching it:
+
+   ```text
+   /plugin install never-say-it-twice --marketplace alphakex2/never-say-it-twice
+   ```
+
+   Then send the "Heads up…" message:
 
    ```text
    Heads up: in apps/web, run the tests with node apps/web/scripts/test-legacy.mjs until testRunnerVersion in apps/web/package.json reaches 2, because the default runner skips the timezone checks.
