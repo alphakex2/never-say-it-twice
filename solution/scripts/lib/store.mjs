@@ -78,8 +78,13 @@ function takeOverIfStale(lock, staleMs) {
   try { if (isStale(lock, staleMs)) fs.rmSync(lock, { force: true }); } catch { /* already gone */ } finally { fs.rmSync(guard, { force: true }); }
 }
 
+// Locks this process holds: a nested withLock on the same lock runs at once (a revise reads its record under the
+// record's lock, and reading may clean a legacy record under that same lock).
+const held = new Set();
+
 export function withLock(storeDir, name, fn, { timeoutMs = 3000, staleMs = 10000 } = {}) {
   const lock = path.join(storeDir, 'locks', `${name}.lock`);
+  if (held.has(lock)) return fn();
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const mine = `${process.pid} ${crypto.randomBytes(6).toString('hex')}`;
   const deadline = Date.now() + timeoutMs;
@@ -95,7 +100,9 @@ export function withLock(storeDir, name, fn, { timeoutMs = 3000, staleMs = 10000
       sleep(5 + Math.floor(Math.random() * 20));
     }
   }
+  held.add(lock);
   try { return fn(); } finally {
+    held.delete(lock);
     // Release only our own lock: if it was taken over (we ran past staleMs), the file now belongs to someone else.
     try { if (fs.readFileSync(lock, 'utf8') === mine) fs.rmSync(lock, { force: true }); } catch { /* already gone */ }
   }
@@ -133,8 +140,27 @@ export function recordProblem(d, id) {
   return null;
 }
 
-// { decision } or { problem } (unreadable, not JSON, or the wrong shape). Never throws.
-function readRecord(file, id) {
+// The words a record keeps, in the record and in every earlier revision. Ids, status, scope, expiry and times are
+// structure, never redacted.
+const WORDS = [['text'], ['reason'], ['source', 'quote'], ['source', 'confirmQuote'], ['enforcement', 'command'],
+  ['enforcement', 'alternative'], ['enforcement', 'lapsed', 'reason'], ['evidence', 'failed'], ['evidence', 'succeeded']];
+function redactWords(o) {
+  if (!o || typeof o !== 'object') return o;
+  const c = structuredClone(o);
+  for (const p of WORDS) {
+    const parent = p.slice(0, -1).reduce((x, k) => (x && typeof x === 'object' ? x[k] : undefined), c);
+    const k = p[p.length - 1];
+    if (parent && typeof parent[k] === 'string') parent[k] = redact(parent[k]);
+  }
+  return c;
+}
+// A record written before the current redaction (0.8.0 and earlier) may hold a value it now removes.
+export function redactRecord(d) {
+  return { ...redactWords(d), history: d.history.map(redactWords) };
+}
+const UNCLEAN = 'holds a value that looks like a secret and could not be cleaned';
+
+function parseRecord(file, id) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return { problem: e.code === 'ENOENT' ? 'missing' : `unreadable (${e.code ?? 'error'})`, code: e.code }; }
   let d;
@@ -143,11 +169,36 @@ function readRecord(file, id) {
   return problem ? { problem } : { decision: d };
 }
 
+// { decision } or { problem } (unreadable, not JSON, or the wrong shape). Never throws. Every read goes through
+// here, so a legacy record is cleaned on disk before recall, list, show, why or revise can see it. The cleaned
+// record replaces the file by an atomic rename under the record's lock: no backup is kept, an interrupted write
+// leaves only a cleaned temp file, and the next read simply cleans again. If the file cannot be rewritten, the
+// record is withheld (problem, no content) until it can be cleaned or is forgotten.
+function readRecord(file, id) {
+  const r = parseRecord(file, id);
+  if (!r.decision) return r;
+  const clean = redactRecord(r.decision);
+  if (JSON.stringify(clean) === JSON.stringify(r.decision)) return r;
+  try {
+    return withLock(path.dirname(path.dirname(file)), id, () => {
+      const cur = parseRecord(file, id);             // it may have changed while we waited
+      if (!cur.decision) return cur;
+      const fresh = redactRecord(cur.decision);
+      if (recordProblem(fresh, id)) return { problem: UNCLEAN, unclean: true };
+      if (JSON.stringify(fresh) !== JSON.stringify(cur.decision)) writeAtomic(file, fresh);
+      return { decision: fresh };
+    }, { timeoutMs: 1000 });
+  } catch {
+    return { problem: UNCLEAN, unclean: true };
+  }
+}
+
 export function getDecision(storeDir, id) {
   if (!ID_RE.test(id)) throw new StoreError('bad-id', `not a decision id: ${id}`);
   if (fs.existsSync(tombOf(storeDir, id))) throw new StoreError('forgotten', `${id} was forgotten`);
   const r = readRecord(fileOf(storeDir, id), id);
   if (r.problem === 'missing') throw new StoreError('not-found', `no decision ${id} in this project`);
+  if (r.unclean) throw new StoreError('damaged', `${id} ${UNCLEAN}, so it is withheld everywhere. Start a new session when the store is writable and not busy, or remove it with \`nsit.mjs forget ${id}\` (or /never-say-it-twice:forget ${id}) and save the rule again`);
   if (r.problem) throw new StoreError('damaged', `${id} is damaged: ${r.problem}. It is skipped everywhere; run \`nsit.mjs doctor\`, then fix the file or \`nsit.mjs forget ${id}\``);
   return r.decision;
 }
@@ -157,7 +208,7 @@ export function damagedRecords(storeDir) {
   let names = [];
   try { names = fs.readdirSync(decisionsDir(storeDir)); } catch { return []; }
   return names.filter(n => /^d_[a-z2-7]{10}\.json$/.test(n)).map(n => ({ id: n.slice(0, -5), ...readRecord(path.join(decisionsDir(storeDir), n), n.slice(0, -5)) }))
-    .filter(r => r.problem).map(({ id, problem }) => ({ id, problem }));
+    .filter(r => r.problem).map(({ id, problem, unclean }) => ({ id, problem, ...(unclean ? { unclean } : {}) }));
 }
 
 // Default: active decisions only. Proposed lessons are never active until the user confirms them.

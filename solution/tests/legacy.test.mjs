@@ -101,8 +101,7 @@ test('an interrupted cleanup leaves no copy of the value and is finished by the 
   const { p, store, dir } = legacyProject(key);
   const crash = hook(p, 'SessionStart', { source: 'startup' }, { NSIT_TEST_CRASH: 'before-rename' });
   assert.equal(crash.status, 9);
-  const left = hits(store, key);
-  assert.deepEqual(left, [path.join(dir, `${SECRET_ID}.json`)].filter(f => left.includes(f)), 'only the original file still holds it; the temp file does not');
+  assert.deepEqual(hits(store, key), [`decisions/${SECRET_ID}.json`], 'only the original file still holds it; the temp file does not');
   assert.ok(fs.readdirSync(dir).some(n => n.endsWith('.tmp')));
   hook(p, 'SessionStart', { source: 'startup' });
   assert.deepEqual(hits(store, key), []);

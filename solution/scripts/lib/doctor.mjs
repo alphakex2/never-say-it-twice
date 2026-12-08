@@ -65,7 +65,9 @@ export function doctor(ident, { version } = {}) {
     fix('hooks-never-ran', 'no hook event has reached this store', "Start Claude in this project with the plugin enabled (/plugin, or claude --plugin-dir <full path to the plugin>). If you did, check that Claude's project folder is this one: each git repository (or folder) has its own store.");
   }
   const damaged = store.readable ? damagedRecords(storeDir) : [];
-  for (const d of damaged) fix('damaged-record', d.problem, `Restore decisions/${d.id}.json (for example from your editor's history), or remove it with: nsit.mjs forget ${d.id}. Until then its rule is neither recalled nor enforced.`, d.id);
+  for (const d of damaged) fix('damaged-record', d.problem, d.unclean
+    ? `Start a new session once the store is writable and no other process holds its lock, so it can be cleaned; or remove it with: nsit.mjs forget ${d.id}, and save the rule again. Until then its rule is neither recalled nor enforced.`
+    : `Restore decisions/${d.id}.json (for example from your editor's history), or remove it with: nsit.mjs forget ${d.id}. Until then its rule is neither recalled nor enforced.`, d.id);
 
   const all = store.readable ? listDecisions(storeDir, { statuses: ['active', 'proposed', 'retired'] }) : [];
   const decisions = all.map(d => {

@@ -1,6 +1,6 @@
 # Never Say It Twice (plugin)
 
-A Claude Code plugin that gives Claude a project memory. **Version 0.8.1.** Install and demo: the root
+A Claude Code plugin that gives Claude a project memory. **Version 0.8.2.** Install and demo: the root
 [`README.md`](../README.md). It has durable, project-scoped
 decision storage; it learns rules from ordinary corrections and proposes lessons from a failure followed by a
 recovery (active only once you confirm them); it brings the right decision back when a request reaches the package
@@ -199,9 +199,12 @@ The plugin never edits the project's `CLAUDE.md` and makes no network calls. Sec
 `NAME=value` where a segment of the name is secret-sounding (`key`, `token`, `secret`, `password`, `dsn`, `auth`,
 `signing`, ...), credentials in URLs, private keys, and bare opaque values of 20+ characters with at least two upper-case
 letters, two lower-case letters and two digits) are replaced with `[redacted]` before anything is written. Detection is
-by pattern: a secret of another shape could still be stored. Redaction applies when a record is written. A record that
-0.8.0 or earlier stored is not rewritten by an upgrade, is still recalled and shown as stored, and a revise keeps its
-old text in `history`. To remove it, use `forget`.
+by pattern: a secret of another shape could still be stored. Every read of a record goes through the same redaction: a record stored by an older
+version (text, reason, quotes, guard command, lesson evidence, in the record and in each `history` entry) is rewritten
+cleaned before recall, `list`, `show`, `why` or a revise can see it, and every session start reads them all. The
+rewrite is an atomic rename under the record's lock; no backup is kept, and an interrupted rewrite leaves only a
+cleaned temp file, so retrying is safe. Ids, status, scope, expiry and times are never changed. A record that cannot be
+rewritten is withheld everywhere, and `doctor` reports it without its content and says how to recover.
 
 ## Decision record
 
