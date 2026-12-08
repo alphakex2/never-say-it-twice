@@ -176,3 +176,11 @@ runs with spaces/symlinks/worktrees, an index if stores grow past a few thousand
 full path in the guard denial's revoke hint. From Step 06: opaque forms that
 don't mention the script (`cmd /c npm test`) pass unseen; date and branch-merge expiry deferred; with a package's
 package.json missing, that package isn't detected for recall either.
+
+## Step 12: pre-submission risks (done)
+
+See `evidence/step12/README.md`. Tested c4f7730 (0.8.0, installed from the private GitHub marketplace) and the fix
+cabed14 (0.8.1, installed from a local clone; not pushed). Secret: an opaque `.env` value the user insisted on was
+stored verbatim by `revise` on 0.8.0; fixed in `lib/redact.mjs` (secret-sounding name segments, bare opaque values),
+regression `tests/secrets.test.mjs` (fails at a1c2d7b, passes at cabed14). Moved script: Claude found the move itself;
+the plugin does not check files a rule names (disclosed limitation; a recall-time existence check is the next step).
