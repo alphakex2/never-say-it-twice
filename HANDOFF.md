@@ -191,3 +191,10 @@ See `evidence/step13/README.md`. Pushed 6dd0b8d (fast-forward from c4f7730; repo
 `/plugin install` line installed 0.8.1 at 6dd0b8d in a fresh config. A rerun of the signing-key canary against that
 copy found 0 store hits at every stage. Upgrade: records written by 0.8.0 are not re-redacted, and are still recalled
 and shown; `forget` is the cleanup (documented). Runtime commit tested: cabed14.
+
+## Step 14: legacy records cleaned on read (0.8.2, local only)
+
+See `evidence/step14/README.md`. Failing test 4d7e388; fix dcc9bbd. Every record read redacts its words, including
+history, and rewrites the file atomically under its lock before anything sees it. A record that can't be rewritten
+is withheld, with a content-free recovery step. Real 0.8.0-seeded store: 0 hits right after the first 0.8.2 session
+start and at every later stage; the benign record was byte-identical. Not pushed; GitHub still serves 0.8.1.
