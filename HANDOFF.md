@@ -198,3 +198,9 @@ See `evidence/step14/README.md`. Failing test 4d7e388; fix dcc9bbd. Every record
 history, and rewrites the file atomically under its lock before anything sees it. A record that can't be rewritten
 is withheld, with a content-free recovery step. Real 0.8.0-seeded store: 0 hits right after the first 0.8.2 session
 start and at every later stage; the benign record was byte-identical. Not pushed; GitHub still serves 0.8.1.
+
+## Step 15: legacy pending failure (0.8.3, published privately)
+
+See `evidence/step15/README.md`. 0.8.0 kept a bare opaque command argument in `pending-failure.json`, and 0.8.2 left
+it there. 0.8.3 (c447293) drops unsafe entries on every read and at session start. If the store can't be written, the
+entry stays on disk unused until the next write. Pushed feebc25; the README install gave 0.8.3 from feebc25.

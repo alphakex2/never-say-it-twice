@@ -81,3 +81,24 @@ claim to detect secrets in general.
 
 The disposable project and the canary file were deleted. A sweep of the retained trial files and of the new commits
 found neither the value nor its first six characters.
+
+## Published and installed from GitHub
+
+**Before the push:**
+- 61/61 tests; plugin and marketplace validation passed (one warning: no icon);
+- `./check`: no FAIL, 1 WARN, the same three older log entries;
+- `alphakex2/never-say-it-twice` reported `private`.
+
+**Push:** a normal fast-forward `2851459..feebc25`. Remote `main` = local `feebc25c9f9e414b4d2089ab43341436f581d526`.
+
+**Install:**
+- A fresh Claude Code config (no cached plugin) and a new project.
+- In an interactive session I ran the README line
+  `/plugin install never-say-it-twice --marketplace alphakex2/never-say-it-twice`, accepted the marketplace
+  `github:alphakex2/never-say-it-twice`, and chose user scope. It reported "✓ Installed never-say-it-twice. Plugin is
+  now active."
+- **Recorded:** source `{"source":"github","repo":"alphakex2/never-say-it-twice"}`, `gitCommitSha` feebc25, version
+  `0.8.3`. `claude plugin list` showed `Version: 0.8.3`, `Status: ✔ enabled`.
+- **Active copy:** byte-identical to `solution/`, apart from Claude Code's `.in_use` marker.
+
+The runtime is c447293; feebc25 adds only this evidence. The config was deleted afterwards.

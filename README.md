@@ -26,8 +26,8 @@ You need Claude Code (tested: 2.1.337) and Node.js on `PATH` as `node` (tested: 
 dependencies). The plugin makes no network calls.
 
 **From GitHub** (`alphakex2/never-say-it-twice`). This exact command was verified on 2026-12-08 in an interactive
-session with a fresh Claude Code config, while the repo was still private. It installed plugin **0.8.1** from commit
-6dd0b8d ([Step 13](evidence/step13/README.md)). Later versions are verified in [Step 15](evidence/step15/README.md):
+session with a fresh Claude Code config, while the repo was still private. It installed plugin **0.8.3** from commit
+feebc25 ([Step 15](evidence/step15/README.md)):
 
 ```text
 /plugin install never-say-it-twice --marketplace alphakex2/never-say-it-twice
