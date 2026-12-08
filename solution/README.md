@@ -77,13 +77,17 @@ are not implemented yet; new `date` conditions can still be stored, but stay "un
 
 ## Guards (opt-in)
 
-Nothing is ever blocked unless you approve it at your own terminal:
+Nothing is ever blocked unless you approve it at your own terminal. Run these from the project folder (`--project .`
+is the current folder), with `N` pointing at the installed `nsit.mjs` (root README, "Install") and `ID` holding a
+decision id from `node "$N" list --project .`:
 
 ```bash
-node scripts/nsit.mjs guard add --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**'   --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks'   [--expires '{"kind":"json-number",...}'] [--id d_existing] --yes
-node scripts/nsit.mjs guard list            # consent in effect or why not, validity here, enforcing now
-node scripts/nsit.mjs guard revoke <id>     # the decision stays, advisory
-node scripts/nsit.mjs guard clear           # revoke every guard
+node "$N" guard add --id "$ID" --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
+  --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks' \
+  --project . --yes                         # without --id, a new decision is created; --expires '{...}' sets its end
+node "$N" guard list --project .            # consent in effect or why not, validity here, enforcing now
+node "$N" guard revoke "$ID" --project .    # the decision stays, advisory
+node "$N" guard clear --project .           # revoke every guard
 ```
 
 - **Bound consent.** Consent records the command, the scope and the decision revision it was given for
@@ -178,7 +182,7 @@ cannot write the forgotten hash back. A damaged decision file can still be forgo
 
 ### Diagnosing: `nsit.mjs doctor`
 
-`node scripts/nsit.mjs doctor` prints JSON: whether the store exists and can be read and written (a probe file is
+`node "$N" doctor --project .` prints JSON: whether the store exists and can be read and written (a probe file is
 created and removed), when each hook last reached this store, every decision's validity and guard consent, and a
 list of problems, each with a recovery action. It prints ids, states and file names, never rule text, quotes or
 prompt text.
@@ -188,10 +192,10 @@ prompt text.
 | `hooks-never-ran` | no hook event has reached this store | start Claude here with the plugin enabled (`/plugin`, or `claude --plugin-dir <full path>`); each repo or folder has its own store, so check the project folder |
 | `store-unreadable` | the store can't be listed: guards are **not** enforced | make it a readable folder for this user (move a same-named file aside, fix owner/permissions) |
 | `store-unwritable` | readable, not writable | give this user write access (e.g. `chown -R "$(id -u)" <store>`); recall and guards keep working meanwhile |
-| `damaged-record` | a decision file can't be used | restore it, or `nsit.mjs forget <id>` |
-| `expiry-unknown` | the end condition can't be checked here: guidance withheld, guard suspended | restore the marker, or `nsit.mjs revise <id> --expect-revision N --expires '<json>'` (or `null`) |
-| `guard-revoked` | you revoked the guard: the decision is advisory | nothing, if advice is enough; else `guard add --id <id> ... --yes` |
-| `guard-lapsed` | consent was for an earlier revision or scope | `guard add --id <id> ... --yes` to approve the current one |
+| `damaged-record` | a decision file can't be used | restore it, or `node "$N" forget "$ID" --project .` |
+| `expiry-unknown` | the end condition can't be checked here: guidance withheld, guard suspended | restore the marker, or `node "$N" revise "$ID" --expect-revision <n> --expires '<json>' --project .` (or `null`) |
+| `guard-revoked` | you revoked the guard: the decision is advisory | nothing, if advice is enough; else `node "$N" guard add --id "$ID" ... --yes` |
+| `guard-lapsed` | consent was for an earlier revision or scope | `node "$N" guard add --id "$ID" ... --yes` to approve the current one |
 | `stale-lock`, `temp-files` | left by a killed process | cleared automatically; safe to delete when no session is running |
 
 Examples of each, from real runs (two with a real permission error as an unprivileged user):
@@ -273,17 +277,20 @@ small. Method, p95 and the before/after numbers: `evidence/step08/README.md`.
 
 ## Command line
 
+`N` is the installed `nsit.mjs` (root README, "Install"); `ID` is a decision id from `list`.
+
 ```bash
-node scripts/nsit.mjs remember --text 'rule' --reason 'why' [--paths 'src/**'] [--expires '{"kind":"date","on":"2027-01-31"}']
-node scripts/nsit.mjs show <id> | list [--proposed | --all] | why [id] | where | doctor
-node scripts/nsit.mjs confirm <id> | reject <id>
-node scripts/nsit.mjs revise <id> --expect-revision N [--text …] [--reason …] [--status retired]
-node scripts/nsit.mjs forget <id>
-node scripts/nsit.mjs guard add --command 'node scripts/x.mjs' --reason 'why' --yes
-node scripts/nsit.mjs guard clear
+node "$N" remember --text 'rule' --reason 'why' [--paths 'src/**'] [--expires '{"kind":"date","on":"2027-01-31"}']
+node "$N" show "$ID" | list [--proposed | --all] | why ["$ID"] | where | doctor
+node "$N" confirm "$ID" | reject "$ID"
+node "$N" revise "$ID" --expect-revision <n> [--text …] [--reason …] [--status retired]
+node "$N" forget "$ID"
+node "$N" guard add --command 'node scripts/x.mjs' --reason 'why' --yes
+node "$N" guard clear
 ```
 
-`--project DIR` picks the project; otherwise it's `$CLAUDE_PROJECT_DIR`, then the current folder. Exit codes:
+`--project DIR` picks the project (`--project .` is the current folder); otherwise it's `$CLAUDE_PROJECT_DIR`, then
+the current folder. Exit codes:
 0 ok, 2 invalid, 3 consent missing, 4 revision conflict, 5 not found or forgotten, 6 store busy, 7 damaged record.
 
 ## Runtime and platforms

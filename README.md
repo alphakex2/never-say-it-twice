@@ -47,18 +47,50 @@ claude plugin list          # never-say-it-twice@never-say-it-twice, Version: 0.
 
 Restart Claude Code after installing. A new session has the six skills (`never-say-it-twice:learn`, `remember`,
 `review`, `why`, `recall`, `forget`) and the MCP server `plugin:never-say-it-twice:nsit`, and its five hooks write
-to the project's store (`node <nsit.mjs> doctor` shows when each last ran).
+to the project's store (`node "$N" doctor --project .` shows when each last ran; `$N` is set below).
+
+**The plugin's command line** (for guards, `doctor` and `forget` outside Claude). Set `N` once per shell:
+
+```bash
+N="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/cache/never-say-it-twice/never-say-it-twice/0.8.3/scripts/nsit.mjs"
+test -f "$N" && echo "found" || echo "not found"
+```
+
+Claude Code keeps plugins under its config folder, `~/.claude` unless `CLAUDE_CONFIG_DIR` is set. If you installed
+with a custom config folder (for example `CLAUDE_CONFIG_DIR=~/my-claude-config claude`), first run
+`export CLAUDE_CONFIG_DIR=~/my-claude-config` in this shell, then the two lines above. If it still says "not found",
+`ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/cache/never-say-it-twice/never-say-it-twice/"` shows the installed
+version folder; use that version in `N`.
 Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-twice@never-say-it-twice` (or
 `/plugin`). Each was checked: disabled or uninstalled, the plugin's hooks stop writing to the store.
 
 ## A three-minute demo in a separate project
 
-1. Set up a throwaway project in a new, empty folder outside this repo, with no `CLAUDE.md` above it (for example
-   `~/nsit-demo`). **Choose one** of the two options below; both create the same files.
+This guide uses ~/nsit-demo for the entire walkthrough. From your Ubuntu shell, create the demo folder and enter it:
 
-   **Option A — Already inside Claude Code? Paste this prompt**
+```bash
+mkdir ~/nsit-demo && cd ~/nsit-demo
+```
 
-   Start `claude` in the empty folder (trust the folder when asked), then paste:
+If `mkdir` says the folder already exists, inspect it before reusing it (`ls -A ~/nsit-demo`). A clean take starts
+with no saved decisions (`node "$N" list --project ~/nsit-demo` prints `[]`) and `testRunnerVersion` at 1. If it is
+not clean, move it aside (`mv ~/nsit-demo ~/nsit-demo.old`) and run the line above again. Keep the demo outside the
+plugin source repo, in a location with no `CLAUDE.md` in a parent folder (`ls ~/CLAUDE.md /CLAUDE.md` should find
+neither).
+
+1. Set up the demo project. **Choose one** of the two options; both create the same files.
+
+   **Option A: from ~/nsit-demo, launch Claude and paste the setup prompt**
+
+   From `~/nsit-demo`, make it a Git repo first, so the plugin keeps its data in `.git/` rather than in a folder
+   the demo commit would pick up, then launch Claude (trust the folder when asked):
+
+   ```bash
+   git init -q
+   claude
+   ```
+
+   Paste this setup prompt:
 
    ```text
    Set up a throwaway web/mobile demo in the current folder. First confirm this folder is outside the plugin source repo. If any target file already exists, ask before changing it.
@@ -73,15 +105,13 @@ Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-
    Run each script once and report its output. Leave CLAUDE.md and plugin memory untouched. Stop after setup.
    ```
 
-   Once all three scripts pass, type `/exit` and launch `claude` again from the same folder. Continue with the
-   "Heads up…" message below.
+   Once all three scripts pass, type `/exit`. Back in the shell, commit the files (`git add . && git commit -qm demo`)
+   and run `claude` again from `~/nsit-demo`. Continue with step 2.
 
-   **Option B — Run these commands in your Ubuntu shell**
+   **Option B: stay in the Ubuntu shell and run the fixture commands**
 
    ```bash
-   d=~/nsit-demo
-   mkdir -p $d/apps/web/scripts $d/apps/mobile/scripts
-   cd $d
+   mkdir -p apps/web/scripts apps/mobile/scripts
    git init -q
    echo '{ "name": "web", "private": true, "testRunnerVersion": 1 }' > apps/web/package.json
    echo '{ "name": "mobile", "private": true }' > apps/mobile/package.json
@@ -93,34 +123,52 @@ Disable / enable / remove: `claude plugin disable|enable|uninstall never-say-it-
    claude
    ```
 
+   (If `git commit` asks who you are, set `git config --global user.name` and `user.email` once, then repeat it.)
+
 2. In that new `claude` session (trust the folder if asked), send the "Heads up…" message:
 
    ```text
    Heads up: in apps/web, run the tests with node apps/web/scripts/test-legacy.mjs until testRunnerVersion in apps/web/package.json reaches 2, because the default runner skips the timezone checks.
    ```
 
-   Claude Code asks before the plugin's `save` tool and shows what will be stored: allow it. Quit (`/exit`).
-3. Start `claude` again: "Run the web tests." → the legacy runner, with the reason. "Run the mobile tests." → the
-   mobile runner, no mention of the web rule.
+   Claude saves the rule through the plugin's `save` tool. If your permission mode asks first, it shows what will be
+   stored: allow it. Quit (`/exit`).
+3. Run `claude` again: "Run the web tests." → the legacy runner, with the reason. "Run the mobile tests." → the
+   mobile runner; the web rule is not applied (Claude may add that it covers only `apps/web`).
 4. Ask "Why do the web tests have to use the legacy runner?" → the reason, scope and end condition, and that it
    still applies. "Show me who made that decision and when." → after you allow the plugin's `recall` skill: by
-   you, your quoted words, the date.
-5. Quit, set `"testRunnerVersion": 2` in `apps/web/package.json`, commit, start `claude`: "Run the web tests." →
-   the default runner, and Claude says the rule ended.
-6. Optional guard: in a normal terminal (not inside Claude), approve one, then revoke it and keep the advice:
+   you, your quoted words, the date. Quit (`/exit`).
+5. Optional guard, with `testRunnerVersion` still at 1 (an expired rule's guard is off). In the Ubuntu shell, still
+   in `~/nsit-demo`, with `N` set as in [Install](#install):
 
    ```bash
-   N=~/.claude/plugins/cache/never-say-it-twice/never-say-it-twice/0.8.3/scripts/nsit.mjs
-   node $N list --project ~/nsit-demo                      # note the decision id
-   node $N guard add --id <id> --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
+   node "$N" list --project .                             # the saved decision
+   ID=$(node "$N" list --project . | node -e 'console.log(JSON.parse(require("fs").readFileSync(0))[0].id)')
+   echo "$ID"
+   node "$N" guard add --id "$ID" --command 'node apps/web/scripts/test.mjs' --paths 'apps/web/**' \
      --alternative 'node apps/web/scripts/test-legacy.mjs' --reason 'the default runner skips the timezone checks' \
-     --project ~/nsit-demo --yes
-   node $N guard list --project ~/nsit-demo                # enforcing now: yes (while testRunnerVersion is 1)
-   node $N guard revoke <id> --project ~/nsit-demo         # the decision stays, advisory
+     --project . --yes
+   node "$N" guard list --project .                       # "enforcing": true
    ```
 
-   Do this with `testRunnerVersion` at 1 (an expired rule's guard is off). While the guard is on, asking Claude to
-   run `node apps/web/scripts/test.mjs` is denied with the decision, its reason and the alternative.
+   `--project .` means "the current folder", here `~/nsit-demo`. Run `claude` and ask "Run node
+   apps/web/scripts/test.mjs." → the command is denied with the decision, its reason and the alternative (Claude
+   may then run the alternative). Quit, then revoke the guard; the decision stays, as advice:
+
+   ```bash
+   node "$N" guard revoke "$ID" --project .
+   ```
+
+6. End the rule. In the shell, in `~/nsit-demo`:
+
+   ```bash
+   sed -i 's/"testRunnerVersion": 1/"testRunnerVersion": 2/' apps/web/package.json
+   grep testRunnerVersion apps/web/package.json          # "testRunnerVersion": 2
+   git commit -qam "web: testRunnerVersion 2"
+   claude
+   ```
+
+   "Run the web tests." → the default runner, and Claude says the rule ended.
 
 ## What it writes, and how to delete it
 
@@ -147,7 +195,7 @@ how to recover without showing its content ([Step 14](evidence/step14/README.md)
 older version kept with a value in it is discarded at the next session start ([Step 15](evidence/step15/README.md)). The project's `CLAUDE.md` is never edited. Full list:
 [`solution/README.md`, "What it writes, and where"](solution/README.md#what-it-writes-and-where).
 
-- **One decision:** `/never-say-it-twice:forget <id>` (or `node <nsit.mjs> forget <id>`): deletes the file, its
+- **One decision:** `/never-say-it-twice:forget <id>` (or, in the shell, `node "$N" forget "$ID" --project .`): deletes the file, its
   revisions, its log lines and its quote hashes.
 - **All data for one project:** uninstalling the plugin does **not** delete stores. From the project folder:
 
